@@ -18,10 +18,20 @@ enum Style
 	CONSTELLATION,
 	MAZE,
 	HUD,
-	STYLE_COUNT,
-	MIX = STYLE_COUNT// a random style per glyph
+	MIX,// a random style per glyph; keeps its place so saved compositions keep their style
+	ALCHEMY,
+	HEXAGRAM,
+	SACRED,
+	MANDALA,
+	SPIRO,
+	SCRIPT,
+	TRUCHET,
+	HEX,
+	LIGHTNING,
+	TOPO,
+	STYLE_COUNT
 };
-extern const char* const STYLE_NAMES[ STYLE_COUNT + 1 ];
+extern const char* const STYLE_NAMES[ STYLE_COUNT ];
 
 enum PrimType
 {

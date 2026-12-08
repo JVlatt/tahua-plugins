@@ -59,12 +59,19 @@ Le tracé est généré à partir de la distance au bord de la forme, calculée 
 | **Chip** | Circuits intégrés dans les plus grands cercles libres, pistes qui s'arrêtent au bord |
 | **Constellation** | Étoiles réparties dans la forme, en nombre proportionnel à sa surface |
 | **Maze** | Labyrinthe limité aux cellules de la forme ; un labyrinthe par morceau séparé |
+| **Alchemy**, **Mandala**, **Spiro** | Symboles empilés dans les plus grands cercles libres, comme les runes |
+| **Hexagram** | Barres pleines ou brisées empilées sur toute la forme, dans le sens de sa plus grande longueur |
+| **Script** | Lignes d'écriture qui remplissent la forme, dans le sens de sa plus grande longueur (en colonnes si la forme est plus haute que large) |
+| **Sacred** | Fleur de vie : cercles sur une trame hexagonale qui couvre la forme, depuis son point le plus profond, et son contour |
+| **Truchet**, **Hex** | Tuiles sur une grille limitée à la forme, posées depuis un point au hasard |
+| **Lightning** | Éclairs qui partent de quelques points de la forme et rebroussent chemin à son bord |
+| **Topo** | Courbes de niveau d'un relief qui suit la forme : des îles dont le rivage est le bord |
 
 ### Fit Inscribed et Box
 
 Un seul symbole par forme, carré au centre :
 - **Inscribed** : dans le plus grand cercle inscrit dans la forme.
-- **Box** : étiré sur le rectangle englobant de la forme, découpé par elle. Circuit, Chip, Constellation et Maze remplissent tout le rectangle.
+- **Box** : étiré sur le rectangle englobant de la forme, découpé par elle. Circuit, Chip, Constellation, Maze, Script, Truchet, Hex, Lightning et Topo remplissent tout le rectangle.
 
 ### Styles
 
@@ -81,7 +88,19 @@ Un seul symbole par forme, carré au centre :
 | **Constellation** | Étoiles reliées par leur arbre couvrant minimal |
 | **Maze** | Les couloirs d'un labyrinthe, tracés dans l'ordre où il est creusé |
 | **HUD** | Anneaux concentriques d'interface : arcs, graduations, pointillés, réticule |
-| **Mix** | Un style au hasard par forme, qui change avec le tracé |
+| **Mix** | Un style au hasard par forme, parmi tous les autres, qui change avec le tracé |
+| **Alchemy** | Un signe alchimique : cercle, triangle, carré ou croissant, marqué au centre, surmonté de cornes, d'une croix ou d'un cercle, posé sur une croix ou une flèche ; cadre et anneau de petits signes quand Complexity augmente |
+| **Hexagram** | Un hexagramme du Yi King : six traits pleins ou brisés, tracés de bas en haut, avec les marques des traits mutants |
+| **Sacred** | Géométrie sacrée : graine ou fleur de vie, cube de Métatron, étoile à six branches, triangles imbriqués à la manière d'un yantra |
+| **Mandala** | Anneaux de motifs répétés autour du centre : pétales, festons, pointes, points, cercles, rayons |
+| **Spiro** | Courbe de spirographe (hypotrochoïde, épitrochoïde), rosace ou figure de Lissajous, doublée ou triplée quand Complexity augmente |
+| **Script** | Une écriture inventée : un petit alphabet tiré au hasard, écrit en mots sur des lignes, parfois suspendu à une barre comme le devanagari |
+| **Truchet** | Tuiles de Truchet : quarts de cercle (ou diagonales) tournés au hasard, qui forment des chemins continus |
+| **Hex** | Nid d'abeilles, certaines alvéoles avec un point, un hexagone ou les arêtes d'un cube |
+| **Lightning** | Éclairs ramifiés qui poussent tous en même temps depuis quelques racines |
+| **Topo** | Courbes de niveau d'une carte topographique, tracées du bord vers le sommet |
+
+Mix reste à sa place dans la liste (après HUD) pour que les compositions enregistrées gardent leur style.
 
 ### Animation
 
@@ -113,6 +132,9 @@ Mesuré sur le preset de test (467 slices, 1080p, Release) : moins d'une millise
 - macOS 10.15 ou plus récent, Intel et Apple Silicon (binaire universel)
 
 ## Notes de version
+
+### 1.3 — 2026-12-08
+- 10 nouveaux styles : Alchemy, Hexagram, Sacred, Mandala, Spiro, Script, Truchet, Hex, Lightning et Topo, qui suivent eux aussi la forme en Fit Shape. Mix pioche aussi parmi eux.
 
 ### 1.2 — 2026-12-08
 - Sélection plus fiable : quand Resolume renvoie d'un coup des valeurs qu'il gardait (en revenant sur le layer), les écrans et familles cochés ne changent plus tout seuls.

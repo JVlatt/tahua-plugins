@@ -6,8 +6,10 @@
 
 namespace glyphs
 {
-const char* const STYLE_NAMES[ STYLE_COUNT + 1 ] = { "Futhark", "Bindrune", "Rune Circle", "Stave", "Ogham", "Circuit",
-	                                                 "Chip", "Sigil", "Constellation", "Maze", "HUD", "Mix" };
+const char* const STYLE_NAMES[ STYLE_COUNT ] = { "Futhark", "Bindrune", "Rune Circle", "Stave", "Ogham", "Circuit",
+	                                             "Chip", "Sigil", "Constellation", "Maze", "HUD", "Mix",
+	                                             "Alchemy", "Hexagram", "Sacred", "Mandala", "Spiro", "Script",
+	                                             "Truchet", "Hex", "Lightning", "Topo" };
 
 namespace
 {
@@ -968,7 +970,7 @@ void Pack( Builder& b, Rng& rng, float c, const Field& f, void ( *symbol )( Buil
 	std::vector< Circle > taken;
 	int count   = 1 + (int)( c * 15.0f );
 	float first = 0.0f;
-	for( int i = 0; i < count; ++i )
+	for( int i = 0; i < count && b.prims.size() < 3000; ++i )
 	{
 		Circle circle = Largest( f, taken );
 		if( i == 0 )
@@ -1197,6 +1199,828 @@ void HudShape( Builder& b, Rng& rng, float c, const Field& f )
 	b.SetBase();
 }
 
+// ---- More symbols ----
+
+Vec Polar( float r, float a )
+{
+	return { r * std::cos( a ), r * std::sin( a ) };
+}
+
+int Gcd( int a, int b )
+{
+	while( b != 0 )
+	{
+		int t = a % b;
+		a     = b;
+		b     = t;
+	}
+	return a;
+}
+
+void SortFrom( std::vector< Vec >& points, Vec origin )
+{
+	std::stable_sort( points.begin(), points.end(), [ & ]( const Vec& p, const Vec& q ) {
+		return std::hypot( p.x - origin.x, p.y - origin.y ) < std::hypot( q.x - origin.x, q.y - origin.y );
+	} );
+}
+
+// An alchemical sign: a body (circle, triangle, square, crescent), a mark inside it, horns, a cross or a
+// small circle above it, a cross or an arrow below it; with complexity, a frame and a ring of small marks.
+void Alchemy( Builder& b, Rng& rng, float c )
+{
+	bool framed  = c > 0.45f;
+	int body     = rng.Int( 5 );// circle, triangle up, triangle down, square, crescent
+	int above    = rng.Int( 4 );// nothing, horns, cross, small circle
+	int below    = rng.Int( 4 );// nothing, cross, double cross, arrow
+	int inner    = body == 4 ? 0 : rng.Int( 6 );// nothing, dot, bar, stem, cross, small circle
+	float r      = above && below ? 0.3f : 0.4f;
+	float cy     = above && below ? 0.0f : above ? -0.22f : below ? 0.22f : 0.0f;
+	float top    = cy + ( body == 2 ? 0.5f * r : body == 3 ? 0.75f * r : r );
+	float bottom = cy - ( body == 1 ? 0.5f * r : body == 3 ? 0.75f * r : r );
+	float bar    = body == 0 ? r : body == 3 ? 0.75f * r : 0.8f * r;// half width of a bar across it
+	b.Place( framed ? 0.72f : 1.0f );
+	switch( body )
+	{
+	case 0: b.Ring( 0, cy, r ); break;
+	case 1: b.Polyline( { 0, cy + r, 0.87f * r, cy - 0.5f * r, -0.87f * r, cy - 0.5f * r }, 0.0f, true ); break;
+	case 2: b.Polyline( { 0, cy - r, -0.87f * r, cy + 0.5f * r, 0.87f * r, cy + 0.5f * r }, 0.0f, true ); break;
+	case 3: b.Polyline( { -bar, cy - bar, bar, cy - bar, bar, cy + bar, -bar, cy + bar }, 0.0f, true ); break;
+	default:
+		b.Arc( 0, cy, r, PI * 0.25f, PI * 1.75f );
+		b.Arc( 0.35f * r, cy, 0.75f * r, PI * 0.42f, PI * 1.58f );
+		break;
+	}
+	if( inner == 1 )
+		b.Dot( 0, cy, 0.07f );
+	if( inner == 2 || inner == 4 )
+		b.Line( -bar, cy, bar, cy );
+	if( inner == 3 || inner == 4 )
+		b.Line( 0, bottom, 0, top );
+	if( inner == 5 )
+		b.Ring( 0, cy, 0.3f * r );
+	switch( above )
+	{
+	case 1: b.Arc( 0, top + 0.2f, 0.2f, PI * 1.05f, PI * 1.95f ); break;
+	case 2:
+		b.Line( 0, top, 0, top + 0.42f );
+		b.Line( -0.14f, top + 0.27f, 0.14f, top + 0.27f );
+		break;
+	case 3: b.Ring( 0, top + 0.13f, 0.13f ); break;
+	default: break;
+	}
+	switch( below )
+	{
+	case 1:
+		b.Line( 0, bottom, 0, bottom - 0.5f );
+		b.Line( -0.17f, bottom - 0.25f, 0.17f, bottom - 0.25f );
+		break;
+	case 2:
+		b.Line( 0, bottom, 0, bottom - 0.5f );
+		b.Line( -0.17f, bottom - 0.2f, 0.17f, bottom - 0.2f );
+		b.Line( -0.12f, bottom - 0.38f, 0.12f, bottom - 0.38f );
+		break;
+	case 3:
+		b.Line( 0, bottom, 0, bottom - 0.45f );
+		b.Line( -0.12f, bottom - 0.33f, 0, bottom - 0.45f );
+		b.Line( 0.12f, bottom - 0.33f, 0, bottom - 0.45f );
+		break;
+	default: break;
+	}
+	if( !framed )
+		return;
+	b.Place();
+	b.Ring( 0, 0, 0.96f );
+	if( c > 0.7f )
+	{
+		b.Ring( 0, 0, 0.7f );
+		int marks = 4 + rng.Int( 5 );
+		int kind  = rng.Int( 3 );
+		for( int i = 0; i < marks; ++i )
+		{
+			float a = PI / 2.0f + TAU * (float)i / (float)marks;
+			b.Place( 0.06f, a - PI / 2.0f, 0.83f * std::cos( a ), 0.83f * std::sin( a ) );
+			if( kind == 0 )
+				b.Dot( 0, 0, 0.6f );
+			else if( kind == 1 )
+				b.Polyline( { 0, 1, 0.87f, -0.5f, -0.87f, -0.5f }, 0.0f, true );
+			else
+			{
+				b.Line( -1, 0, 1, 0 );
+				b.Line( 0, -1, 0, 1 );
+			}
+		}
+		b.Place();
+	}
+}
+
+// An I Ching hexagram: six whole or broken lines, cast from the bottom up; with complexity, a frame and
+// the marks of changing lines.
+void Hexagram( Builder& b, Rng& rng, float c )
+{
+	bool framed = c > 0.4f;
+	b.Place( framed ? 0.78f : 1.0f );
+	for( int i = 0; i < 6; ++i )
+	{
+		float y   = -0.75f + 0.3f * (float)i;
+		bool yang = rng.Chance( 0.5f );
+		if( yang )
+			b.Line( -0.65f, y, 0.65f, y );
+		else
+		{
+			b.Line( -0.65f, y, -0.12f, y );
+			b.Line( 0.12f, y, 0.65f, y );
+		}
+		if( c > 0.7f && rng.Chance( 0.25f ) )
+		{
+			if( yang )
+				b.Ring( 0.82f, y, 0.06f );
+			else
+			{
+				b.Line( 0.76f, y - 0.06f, 0.88f, y + 0.06f );
+				b.Line( 0.76f, y + 0.06f, 0.88f, y - 0.06f );
+			}
+		}
+	}
+	if( framed )
+	{
+		b.Place();
+		b.Ring( 0, 0, 0.97f );
+	}
+}
+
+// Sacred geometry: seed or flower of life, Metatron's cube, star tetrahedron, or nested triangles in the
+// manner of a yantra.
+void Sacred( Builder& b, Rng& rng, float c )
+{
+	b.Place();
+	switch( rng.Int( 4 ) )
+	{
+	case 0:
+	{
+		int layers = c > 0.5f ? 2 : 1;
+		float r    = 0.9f / (float)( layers + 1 );
+		std::vector< Vec > centres;
+		for( int j = -layers; j <= layers; ++j )
+			for( int i = -2 * layers; i <= 2 * layers; ++i )
+			{
+				Vec p = { ( (float)i + 0.5f * (float)j ) * r, (float)j * 0.866f * r };
+				if( std::hypot( p.x, p.y ) < (float)layers * r * 1.01f )
+					centres.push_back( p );
+			}
+		SortFrom( centres, { 0.0f, 0.0f } );
+		for( const Vec& p : centres )
+			b.Ring( p.x, p.y, r );
+		if( c > 0.3f )
+			b.Ring( 0, 0, 0.9f );
+		if( c > 0.75f )
+			b.Ring( 0, 0, 0.96f );
+		break;
+	}
+	case 1:
+	{
+		const float r = 0.18f;
+		std::vector< Vec > centres = { { 0.0f, 0.0f } };
+		for( int ring = 1; ring <= 2; ++ring )
+			for( int k = 0; k < 6; ++k )
+				centres.push_back( Polar( 2.0f * r * (float)ring, PI / 2.0f + TAU * (float)k / 6.0f ) );
+		for( const Vec& p : centres )
+			b.Ring( p.x, p.y, r );
+		if( c > 0.35f )
+			for( size_t i = 0; i < centres.size(); ++i )
+				for( size_t j = i + 1; j < centres.size(); ++j )
+					b.Line( centres[ i ].x, centres[ i ].y, centres[ j ].x, centres[ j ].y );
+		if( c > 0.7f )
+			b.Ring( 0, 0, 0.96f );
+		break;
+	}
+	case 2:
+	{
+		const float R = 0.9f;
+		b.Ring( 0, 0, 0.96f );
+		for( int t = 0; t < 2; ++t )
+		{
+			std::vector< float > points;
+			for( int k = 0; k < 3; ++k )
+			{
+				Vec p = Polar( R, PI / 2.0f + PI * (float)t + TAU * (float)k / 3.0f );
+				points.insert( points.end(), { p.x, p.y } );
+			}
+			b.Polyline( points, 0.0f, true );
+		}
+		if( c > 0.4f )
+		{
+			std::vector< float > hexagon;
+			for( int k = 0; k < 6; ++k )
+			{
+				Vec p = Polar( R / 1.732f, TAU * (float)k / 6.0f );
+				hexagon.insert( hexagon.end(), { p.x, p.y } );
+			}
+			b.Polyline( hexagon, 0.0f, true );
+		}
+		if( c > 0.6f )
+			b.Ring( 0, 0, R * 0.5f );
+		if( c > 0.8f )
+			for( int t = 0; t < 2; ++t )
+			{
+				std::vector< float > points;
+				for( int k = 0; k < 3; ++k )
+				{
+					Vec p = Polar( R * 0.5f, PI * (float)t + TAU * (float)k / 3.0f );
+					points.insert( points.end(), { p.x, p.y } );
+				}
+				b.Polyline( points, 0.0f, true );
+			}
+		break;
+	}
+	default:
+	{
+		b.Ring( 0, 0, 0.96f );
+		if( c > 0.5f )
+		{
+			b.Ring( 0, 0, 0.78f );
+			for( int k = 0; k < 16; ++k )
+			{
+				float a = TAU * (float)k / 16.0f;
+				Vec p   = Polar( 0.78f, a );
+				b.Arc( p.x, p.y, 0.14f, a - PI / 2.0f, a + PI / 2.0f );
+			}
+		}
+		int ups = 2 + (int)( c * 2.99f );
+		for( int t = 0; t < 2 * ups + 1; ++t )
+		{
+			float apex = rng.Range( 0.15f, 0.68f ), base = -rng.Range( 0.1f, 0.6f );
+			float half = std::sqrt( std::max( 0.49f - base * base, 0.01f ) );
+			float sign = t % 2 == 0 ? -1.0f : 1.0f;// one more pointing down
+			b.Polyline( { 0, sign * apex, half, sign * base, -half, sign * base }, 0.0f, true );
+		}
+		b.Dot( 0, 0, 0.03f );
+		break;
+	}
+	}
+}
+
+// The flower of life laid over the shape: circles on a hexagonal lattice, from its deepest point out.
+void SacredShape( Builder& b, float c, const Field& f )
+{
+	Circle deepest = Largest( f, {} );
+	if( deepest.radius <= 0.0f )
+		return;
+	float r         = std::max( Thickness( f ) * ( 0.6f - 0.4f * c ), 2.0f * f.step );
+	float x1        = f.x0 + (float)( f.cols - 1 ) * f.step, y1 = f.y0 + (float)( f.rows - 1 ) * f.step;
+	float rowHeight = 0.866f * r;
+	std::vector< Vec > centres;
+	int j0 = (int)std::floor( ( f.y0 - deepest.centre.y ) / rowHeight ), j1 = (int)std::ceil( ( y1 - deepest.centre.y ) / rowHeight );
+	for( int j = j0; j <= j1; ++j )
+	{
+		float shift = deepest.centre.x + 0.5f * (float)j * r;
+		int i0 = (int)std::floor( ( f.x0 - shift ) / r ), i1 = (int)std::ceil( ( x1 - shift ) / r );
+		for( int i = i0; i <= i1; ++i )
+		{
+			Vec p = { shift + (float)i * r, deepest.centre.y + (float)j * rowHeight };
+			if( f.At( p.x, p.y ) > 0.0f )
+				centres.push_back( p );
+		}
+	}
+	SortFrom( centres, deepest.centre );
+	if( centres.size() > 1200 )
+		centres.resize( 1200 );
+	b.Place();
+	for( const Vec& p : centres )
+		b.Ring( p.x, p.y, r );
+	if( c > 0.3f )
+		for( const std::vector< Vec >& line : Contours( f, std::max( 0.04f * deepest.radius, f.step ) ) )
+			b.Path( line );
+}
+
+// Rings of motifs repeated around the centre: petals, scallops, spikes, dots, small circles, spokes.
+void Mandala( Builder& b, Rng& rng, float c )
+{
+	b.Place();
+	int n      = 6 + 2 * rng.Int( 6 );
+	int layers = 2 + (int)( c * 3.99f );
+	float half = PI / (float)n;
+	float r    = 0.1f + 0.08f * rng.Uniform();
+	if( rng.Chance( 0.5f ) )
+		b.Dot( 0, 0, 0.035f );
+	b.Ring( 0, 0, r );
+	float dr = ( 0.95f - r ) / (float)layers;
+	for( int l = 0; l < layers; ++l )
+	{
+		float r0 = r, r1 = r + dr, rc = 0.5f * ( r0 + r1 );
+		float shift = l % 2 == 1 ? half : 0.0f;
+		int kind    = rng.Int( 6 );
+		for( int k = 0; k < n; ++k )
+		{
+			float a = shift + TAU * (float)k / (float)n;
+			switch( kind )
+			{
+			case 0:// petal: out along one side, back along the other
+			{
+				std::vector< Vec > petal;
+				for( int t = 0; t <= 12; ++t )
+				{
+					float u    = t <= 6 ? (float)t / 6.0f : (float)( 12 - t ) / 6.0f;
+					float side = t <= 6 ? 1.0f : -1.0f;
+					petal.push_back( Polar( r0 + ( r1 - r0 ) * u, a + side * 0.85f * half * std::sin( PI * u ) ) );
+				}
+				b.Path( petal );
+				break;
+			}
+			case 1:// scallop
+			{
+				Vec p   = Polar( r0, a );
+				float s = std::min( 0.9f * dr, r0 * std::sin( half ) );
+				b.Arc( p.x, p.y, s, a - PI / 2.0f, a + PI / 2.0f );
+				break;
+			}
+			case 2:// spike
+			{
+				Vec p = Polar( r0, a - half ), q = Polar( r1, a ), e = Polar( r0, a + half );
+				b.Line( p.x, p.y, q.x, q.y );
+				b.Line( q.x, q.y, e.x, e.y );
+				break;
+			}
+			case 3:
+			{
+				Vec p = Polar( rc, a );
+				b.Dot( p.x, p.y, std::min( 0.15f * dr, 0.3f * rc * std::sin( half ) ) );
+				break;
+			}
+			case 4:
+			{
+				Vec p = Polar( rc, a );
+				b.Ring( p.x, p.y, std::min( 0.4f * dr, 0.8f * rc * std::sin( half ) ) );
+				break;
+			}
+			default:
+			{
+				Vec p = Polar( r0, a ), q = Polar( r1, a );
+				b.Line( p.x, p.y, q.x, q.y );
+				break;
+			}
+			}
+		}
+		if( kind != 0 || rng.Chance( 0.5f ) )
+			b.Ring( 0, 0, r1 );
+		r = r1;
+	}
+}
+
+// Spirograph curves (hypotrochoid, epitrochoid), a rose or a Lissajous figure; with complexity, the same
+// curve again with the pen closer in.
+void Spiro( Builder& b, Rng& rng, float c )
+{
+	b.Place();
+	int kind   = rng.Int( 4 );
+	int curves = 1 + ( c > 0.5f ) + ( c > 0.85f );
+	int q = 3 + rng.Int( 7 ), p = 1 + rng.Int( q - 1 );
+	int g = Gcd( p, q );
+	p /= g;
+	q /= g;
+	int la = 1 + rng.Int( 5 ), lb = 1 + rng.Int( 5 );
+	g = Gcd( la, lb );
+	la /= g;
+	lb /= g;
+	if( la == lb )
+		++lb;
+	float pen   = rng.Range( 0.4f, 1.0f );
+	float phase = rng.Range( 0.0f, TAU );
+	float ratio = (float)p / (float)q;// rolling circle radius, the fixed one being 1
+
+	std::vector< std::vector< Vec > > lines;
+	float most = 1e-6f;
+	for( int k = 0; k < curves; ++k )
+	{
+		float d = pen * ( 1.0f - 0.3f * (float)k );
+		float period;
+		int samples;
+		switch( kind )
+		{
+		case 0: case 1: period = TAU * (float)p; samples = std::min( 480, 100 + 80 * p ); break;
+		case 2: period = PI * (float)p * ( ( p * q ) % 2 == 1 ? 1.0f : 2.0f ); samples = std::min( 480, 80 + 120 * p ); break;
+		default: period = TAU; samples = std::min( 480, 80 + 40 * std::max( la, lb ) ); break;
+		}
+		std::vector< Vec > line;
+		for( int s = 0; s <= samples; ++s )
+		{
+			float t = period * (float)s / (float)samples;
+			Vec v;
+			switch( kind )
+			{
+			case 0:
+				v = { ( 1.0f - ratio ) * std::cos( t ) + d * ratio * std::cos( ( 1.0f - ratio ) / ratio * t ),
+				      ( 1.0f - ratio ) * std::sin( t ) - d * ratio * std::sin( ( 1.0f - ratio ) / ratio * t ) };
+				break;
+			case 1:
+				v = { ( 1.0f + ratio ) * std::cos( t ) - d * ratio * std::cos( ( 1.0f + ratio ) / ratio * t ),
+				      ( 1.0f + ratio ) * std::sin( t ) - d * ratio * std::sin( ( 1.0f + ratio ) / ratio * t ) };
+				break;
+			case 2:
+				v = Polar( std::cos( (float)q / (float)p * t ) * ( 0.4f + 0.6f * d ), t + (float)k * PI / (float)( 2 * q ) );
+				break;
+			default:
+				v = { std::sin( (float)la * t + phase + 0.5f * (float)k ), std::sin( (float)lb * t ) * ( 1.0f - 0.2f * (float)k ) };
+				break;
+			}
+			most = std::max( most, std::hypot( v.x, v.y ) );
+			line.push_back( v );
+		}
+		lines.push_back( std::move( line ) );
+	}
+	float scale = 0.95f / most;
+	for( std::vector< Vec >& line : lines )
+	{
+		for( Vec& v : line )
+			v = { v.x * scale, v.y * scale };
+		b.Path( line );
+	}
+}
+
+// Rows `pitch` apart across the shape, along its longer side, from the first row on (`half` keeps them
+// off the edges of the box): calls row( u0, u1, v ) for each stretch of a row, in frame coordinates (u along the row, v across it),
+// which the builder turns a quarter when the shape is taller than wide. Without a shape, rows of the box.
+template< typename Row >
+void Rows( Builder& b, const Field* f, float bx, float by, float pitch, float half, Row row )
+{
+	bool turned = by > bx;
+	float ux = turned ? by : bx, uy = turned ? bx : by;
+	b.Place( 1.0f, turned ? -PI / 2.0f : 0.0f );// frame (u, v) is (v, -u) when turned
+	for( float v = uy - pitch * 0.5f; v - half > -uy; v -= pitch )
+	{
+		if( !f )
+		{
+			row( -0.95f * ux, 0.95f * ux, v );
+			continue;
+		}
+		float step  = f->step * 0.5f;
+		float start = 0.0f;
+		bool in     = false;
+		for( float u = -ux;; u += step )
+		{
+			bool inside = u <= ux && ( turned ? f->At( v, -u ) : f->At( u, v ) ) > 0.0f;
+			if( inside && !in )
+			{
+				start = u;
+				in    = true;
+			}
+			else if( !inside && in )
+			{
+				row( start, u - step, v );
+				in = false;
+			}
+			if( u > ux )
+				break;
+		}
+	}
+	b.Place();
+}
+
+// Lines of an invented script: a small alphabet of letters made of strokes on a 3 x 4 grid, written in
+// words along rows, sometimes hung from a headline.
+void Script( Builder& b, Rng& rng, float c, float bx, float by, const Field* f )
+{
+	float unit = f ? Thickness( *f ) : std::min( bx, by );
+	if( unit <= 0.0f )
+		return;
+	float pitch = unit * ( 0.8f - 0.5f * c );
+	if( f )
+		pitch = std::max( pitch, 4.0f * f->step );
+	float h = 0.55f * pitch, w = 0.6f * h;
+	struct Mark
+	{
+		int type, a, b;
+		float from, to;
+	};
+	std::vector< std::vector< Mark > > letters( (size_t)( 10 + rng.Int( 10 ) ) );
+	for( std::vector< Mark >& letter : letters )
+	{
+		int strokes = 2 + rng.Int( 3 );
+		for( int s = 0; s < strokes; ++s )
+		{
+			float kind = rng.Uniform();
+			int a      = rng.Int( 12 );
+			if( kind < 0.6f )
+			{
+				int e = rng.Int( 11 );
+				letter.push_back( { LINE, a, e >= a ? e + 1 : e, 0.0f, 0.0f } );
+			}
+			else if( kind < 0.9f )
+			{
+				float from = (float)rng.Int( 4 ) * PI / 2.0f;
+				letter.push_back( { ARC, a, 0, from, from + ( rng.Chance( 0.5f ) ? PI / 2.0f : PI ) } );
+			}
+			else
+				letter.push_back( { DOT, a, 0, 0.0f, 0.0f } );
+		}
+	}
+	bool headline = rng.Chance( 0.4f );
+	auto Node     = [ & ]( int n, float x, float y ) { return Vec{ x + 0.5f * (float)( n % 3 ) * w, y + (float)( n / 3 ) / 3.0f * h }; };
+	Rows( b, f, bx, by, pitch, 0.5f * h, [ & ]( float u0, float u1, float v ) {
+		float base = v - 0.5f * h;
+		float x    = u0;
+		while( x + w <= u1 && b.prims.size() < 3500 )
+		{
+			int count   = 2 + rng.Int( 6 );
+			float start = x;
+			for( int k = 0; k < count && x + w <= u1; ++k, x += 1.4f * w )
+				for( const Mark& m : letters[ (size_t)rng.Int( (int)letters.size() ) ] )
+				{
+					Vec p = Node( m.a, x, base );
+					if( m.type == LINE )
+					{
+						Vec q = Node( m.b, x, base );
+						b.Line( p.x, p.y, q.x, q.y );
+					}
+					else if( m.type == ARC )
+						b.Arc( p.x, p.y, 0.5f * w, m.from, m.to );
+					else
+						b.Dot( p.x, p.y, 0.08f * w );
+				}
+			if( headline && x > start )
+				b.Line( start - 0.1f * w, base + h, x - 0.3f * w, base + h );
+			x += 1.2f * w;
+		}
+	} );
+}
+
+// Whole and broken bars, as in hexagrams, stacked across the shape.
+void Bars( Builder& b, Rng& rng, float c, float bx, float by, const Field& f )
+{
+	float unit = Thickness( f );
+	if( unit <= 0.0f )
+		return;
+	float pitch = std::max( unit * ( 0.6f - 0.35f * c ), 3.0f * f.step );
+	float gap   = 0.5f * pitch;
+	Rows( b, &f, bx, by, pitch, 0.25f * pitch, [ & ]( float u0, float u1, float v ) {
+		u0 += 0.15f * pitch;
+		u1 -= 0.15f * pitch;
+		if( u1 <= u0 || b.prims.size() >= 3500 )
+			return;
+		if( rng.Chance( 0.5f ) )
+			b.Line( u0, v, u1, v );
+		else if( u1 - u0 < 6.0f * pitch )
+		{
+			float mid = 0.5f * ( u0 + u1 );
+			b.Line( u0, v, mid - 0.5f * gap, v );
+			b.Line( mid + 0.5f * gap, v, u1, v );
+		}
+		else
+			for( float u = u0; u < u1; )
+			{
+				float end = std::min( u + rng.Range( 1.5f, 5.0f ) * pitch, u1 );
+				b.Line( u, v, end, v );
+				u = end + gap;
+			}
+	} );
+}
+
+// Centres of grid cells over the box, or over the shape where it is deeper than keep, sorted from a
+// random point outwards; stagger shifts every other row by half a cell.
+std::vector< Vec > GridCells( Rng& rng, float bx, float by, const Field* f, float spacingX, float spacingY, bool stagger, float keep )
+{
+	int cols = (int)( bx / spacingX ) + 2, rows = (int)( by / spacingY ) + 2;
+	std::vector< Vec > cells;
+	for( int j = -rows; j <= rows; ++j )
+		for( int i = -cols; i <= cols; ++i )
+		{
+			Vec p = { ( (float)i + ( stagger && ( j & 1 ) ? 0.5f : 0.0f ) ) * spacingX, (float)j * spacingY };
+			bool inside = f ? f->At( p.x, p.y ) > keep
+			                : std::abs( p.x ) < bx - 0.5f * spacingX && std::abs( p.y ) < by - 0.5f * spacingY;
+			if( inside )
+				cells.push_back( p );
+		}
+	SortFrom( cells, { rng.Range( -bx, bx ), rng.Range( -by, by ) } );
+	return cells;
+}
+
+// Truchet tiles: quarter circles or diagonals in each cell, turned at random, joining into curves.
+void Truchet( Builder& b, Rng& rng, float c, float bx, float by, const Field* f )
+{
+	b.Place();
+	float unit = f ? Thickness( *f ) : 1.0f;
+	if( unit <= 0.0f )
+		return;
+	float area = f ? Area( *f ) : 4.0f * bx * by;
+	float cell = std::max( unit * 2.0f / ( 4.0f + 8.0f * c ), std::sqrt( area / 1500.0f ) );
+	if( f )
+		cell = std::max( cell, 2.0f * f->step );
+	bool arcs = rng.Chance( 0.65f );
+	float h   = 0.5f * cell;
+	for( const Vec& p : GridCells( rng, bx, by, f, cell, cell, false, -0.7f * cell ) )
+	{
+		bool flip = rng.Chance( 0.5f );
+		if( arcs )
+		{
+			if( flip )
+			{
+				b.Arc( p.x + h, p.y - h, h, PI / 2.0f, PI );
+				b.Arc( p.x - h, p.y + h, h, PI * 1.5f, TAU );
+			}
+			else
+			{
+				b.Arc( p.x - h, p.y - h, h, 0.0f, PI / 2.0f );
+				b.Arc( p.x + h, p.y + h, h, PI, PI * 1.5f );
+			}
+		}
+		else if( flip )
+			b.Line( p.x - h, p.y - h, p.x + h, p.y + h );
+		else
+			b.Line( p.x - h, p.y + h, p.x + h, p.y - h );
+	}
+}
+
+// A honeycomb of small hexagons, some with a dot, a smaller hexagon or the edges of a cube inside.
+void Hex( Builder& b, Rng& rng, float c, float bx, float by, const Field* f )
+{
+	b.Place();
+	float unit = f ? Thickness( *f ) : 1.0f;
+	if( unit <= 0.0f )
+		return;
+	float area = f ? Area( *f ) : 4.0f * bx * by;
+	float s    = std::max( unit * ( 0.5f - 0.32f * c ), std::sqrt( area / ( 2.6f * 450.0f ) ) );
+	if( f )
+		s = std::max( s, 1.5f * f->step );
+	float chance = 0.15f + 0.35f * c;
+	float r      = 0.86f * s;
+	for( const Vec& p : GridCells( rng, bx, by, f, 1.732f * s, 1.5f * s, true, 0.3f * s ) )
+	{
+		std::vector< float > outline;
+		for( int k = 0; k < 6; ++k )
+		{
+			Vec v = Polar( r, PI / 6.0f + TAU * (float)k / 6.0f );
+			outline.insert( outline.end(), { p.x + v.x, p.y + v.y } );
+		}
+		b.Polyline( outline, 0.0f, true );
+		if( !rng.Chance( chance ) )
+			continue;
+		switch( rng.Int( 3 ) )
+		{
+		case 0: b.Dot( p.x, p.y, 0.15f * s ); break;
+		case 1:
+		{
+			std::vector< float > inner;
+			for( size_t k = 0; k < outline.size(); k += 2 )
+				inner.insert( inner.end(), { p.x + 0.45f * ( outline[ k ] - p.x ), p.y + 0.45f * ( outline[ k + 1 ] - p.y ) } );
+			b.Polyline( inner, 0.0f, true );
+			break;
+		}
+		default:// a cube seen from a corner
+			for( int k = 0; k < 3; ++k )
+			{
+				Vec v = Polar( r, PI / 2.0f + TAU * (float)k / 3.0f );
+				b.Line( p.x, p.y, p.x + v.x, p.y + v.y );
+			}
+			break;
+		}
+	}
+}
+
+// Branching discharges from a few roots, all growing at once, turning back where the shape ends.
+void Lightning( Builder& b, Rng& rng, float c, float bx, float by, const Field* f )
+{
+	b.Place();
+	float unit = f ? Thickness( *f ) : std::min( bx, by );
+	if( unit <= 0.0f )
+		return;
+	auto Depth = [ & ]( Vec p ) { return f ? f->At( p.x, p.y ) : std::min( bx - std::abs( p.x ), by - std::abs( p.y ) ); };
+	float stepLength = unit * ( 0.14f - 0.07f * c );
+	if( f )
+		stepLength = std::max( stepLength, 0.75f * f->step );
+	float margin = f ? f->step : 0.02f;
+
+	float area  = f ? Area( *f ) : 4.0f * bx * by;
+	size_t most = (size_t)std::min( std::max( 0.5f * area / ( PI * unit * unit ), 1.0f ), 16.0f );
+	std::vector< Vec > roots = { f ? Largest( *f, {} ).centre : Vec{ 0.0f, 0.0f } };
+	for( int attempt = 0; attempt < 400 && roots.size() < most; ++attempt )
+	{
+		Vec p     = { rng.Range( -bx, bx ), rng.Range( -by, by ) };
+		bool free = Depth( p ) > 0.3f * unit;
+		for( const Vec& root : roots )
+			free = free && std::hypot( root.x - p.x, root.y - p.y ) > 2.0f * unit;
+		if( free )
+			roots.push_back( p );
+	}
+
+	struct Tip
+	{
+		Vec p;
+		float direction;
+		int steps, generation;
+	};
+	std::deque< Tip > tips;
+	int reach = std::max( 4, (int)( unit * ( 3.0f + 3.0f * c ) / stepLength ) );
+	for( const Vec& root : roots )
+	{
+		b.Dot( root.x, root.y, 0.5f * stepLength );
+		int arms    = 2 + rng.Int( 3 );
+		float start = rng.Range( 0.0f, TAU );
+		for( int a = 0; a < arms; ++a )
+			tips.push_back( { root, start + TAU * (float)a / (float)arms + rng.Range( -0.3f, 0.3f ), reach, 0 } );
+	}
+	float fork = 0.06f + 0.1f * c;
+	// One step per tip in turn: every branch grows at the same time.
+	while( !tips.empty() && b.prims.size() < 3500 )
+	{
+		Tip tip = tips.front();
+		tips.pop_front();
+		float turn = tip.direction + rng.Range( -0.7f, 0.7f );
+		Vec q      = { tip.p.x + stepLength * std::cos( turn ), tip.p.y + stepLength * std::sin( turn ) };
+		if( Depth( q ) < margin )
+		{
+			// Turn back inside, or stop.
+			Vec out = f ? Outward( *f, tip.p ) : tip.p;
+			for( int attempt = 0; attempt < 4 && Depth( q ) < margin; ++attempt )
+			{
+				turn = std::atan2( -out.y, -out.x ) + rng.Range( -1.2f, 1.2f );
+				q    = { tip.p.x + stepLength * std::cos( turn ), tip.p.y + stepLength * std::sin( turn ) };
+			}
+			if( Depth( q ) < margin )
+				continue;
+			tip.direction = turn;
+		}
+		else
+			tip.direction += ( turn - tip.direction ) * 0.35f;
+		b.Line( tip.p.x, tip.p.y, q.x, q.y );
+		tip.p = q;
+		if( --tip.steps <= 0 )
+			continue;
+		if( tip.generation < 6 && rng.Chance( fork ) )
+		{
+			float side = rng.Chance( 0.5f ) ? 1.0f : -1.0f;
+			tips.push_back( { q, tip.direction + side * rng.Range( 0.4f, 1.0f ), (int)( (float)tip.steps * 0.6f ), tip.generation + 1 } );
+		}
+		tips.push_back( tip );
+	}
+}
+
+// Contour lines of a terrain whose height is the depth inside the shape plus a few waves: islands that
+// follow the shape, drawn from the shore up.
+void Topo( Builder& b, Rng& rng, float c, float bx, float by, const Field* f )
+{
+	b.Place();
+	float unit = f ? Thickness( *f ) : std::min( bx, by );
+	if( unit <= 0.0f )
+		return;
+	Field g;
+	if( f )
+	{
+		g.cols = f->cols;
+		g.rows = f->rows;
+		g.x0   = f->x0;
+		g.y0   = f->y0;
+		g.step = f->step;
+	}
+	else
+	{
+		g.step = 2.0f * std::max( bx, by ) / 64.0f;
+		g.cols = (int)std::ceil( 2.0f * bx / g.step ) + 1;
+		g.rows = (int)std::ceil( 2.0f * by / g.step ) + 1;
+		g.x0   = -bx;
+		g.y0   = -by;
+	}
+	float wave[ 4 ][ 3 ];// x and y wave numbers, phase
+	for( auto& w : wave )
+	{
+		float a = rng.Range( 0.0f, TAU ), k = TAU / ( unit * rng.Range( 1.2f, 3.5f ) );
+		w[ 0 ] = k * std::cos( a );
+		w[ 1 ] = k * std::sin( a );
+		w[ 2 ] = rng.Range( 0.0f, TAU );
+	}
+	g.values.resize( (size_t)g.cols * g.rows );
+	float low = 1e30f, high = -1e30f;
+	for( int j = 0; j < g.rows; ++j )
+		for( int i = 0; i < g.cols; ++i )
+		{
+			Vec p       = FieldPoint( g, i, j );
+			size_t idx  = (size_t)j * g.cols + i;
+			float depth = f ? f->values[ idx ] : std::min( bx - std::abs( p.x ), by - std::abs( p.y ) );
+			float noise = 0.0f;
+			for( auto& w : wave )
+				noise += 0.25f * std::sin( w[ 0 ] * p.x + w[ 1 ] * p.y + w[ 2 ] );
+			float v         = depth / unit + 0.45f * noise;
+			g.values[ idx ] = v;
+			if( depth > 0.0f )
+			{
+				low  = std::min( low, v );
+				high = std::max( high, v );
+			}
+		}
+	if( high <= low )
+		return;
+	int levels = 4 + (int)( c * 10.0f );
+	for( int l = 0; l < levels && b.prims.size() < 3500; ++l )
+	{
+		float level = low + ( high - low ) * ( (float)l + 0.5f ) / (float)levels;
+		for( const std::vector< Vec >& line : Contours( g, level ) )
+			for( size_t i = 0; i + 1 < line.size(); ++i )
+			{
+				const Vec &p = line[ i ], &q = line[ i + 1 ];
+				if( !f || f->At( p.x, p.y ) > -f->step || f->At( q.x, q.y ) > -f->step )
+					b.Line( p.x, p.y, q.x, q.y );
+			}
+	}
+}
+
 }//End anonymous namespace
 
 float Field::At( float x, float y ) const
@@ -1215,8 +2039,11 @@ std::vector< Prim > Generate( Style style, uint32_t seed, float complexity, floa
 {
 	Rng rng( seed );
 	Builder b;
-	if( style >= STYLE_COUNT )
-		style = (Style)rng.Int( STYLE_COUNT );
+	if( style == MIX || style >= STYLE_COUNT )
+	{
+		int pick = rng.Int( STYLE_COUNT - 1 );
+		style    = (Style)( pick >= MIX ? pick + 1 : pick );
+	}
 	float c = std::min( std::max( complexity, 0.0f ), 1.0f );
 	if( shape )
 	{
@@ -1232,6 +2059,16 @@ std::vector< Prim > Generate( Style style, uint32_t seed, float complexity, floa
 		case SIGIL: SigilShape( b, rng, c, *shape ); break;
 		case CONSTELLATION: Constellation( b, rng, c, boxX, boxY, shape ); break;
 		case MAZE: Maze( b, rng, c, boxX, boxY, shape ); break;
+		case ALCHEMY: Pack( b, rng, c, *shape, Alchemy ); break;
+		case HEXAGRAM: Bars( b, rng, c, boxX, boxY, *shape ); break;
+		case SACRED: SacredShape( b, c, *shape ); break;
+		case MANDALA: Pack( b, rng, c, *shape, Mandala ); break;
+		case SPIRO: Pack( b, rng, c, *shape, Spiro ); break;
+		case SCRIPT: Script( b, rng, c, boxX, boxY, shape ); break;
+		case TRUCHET: Truchet( b, rng, c, boxX, boxY, shape ); break;
+		case HEX: Hex( b, rng, c, boxX, boxY, shape ); break;
+		case LIGHTNING: Lightning( b, rng, c, boxX, boxY, shape ); break;
+		case TOPO: Topo( b, rng, c, boxX, boxY, shape ); break;
 		default: HudShape( b, rng, c, *shape ); break;
 		}
 	}
@@ -1248,6 +2085,16 @@ std::vector< Prim > Generate( Style style, uint32_t seed, float complexity, floa
 		case SIGIL: Sigil( b, rng, c ); break;
 		case CONSTELLATION: Constellation( b, rng, c, boxX, boxY, nullptr ); break;
 		case MAZE: Maze( b, rng, c, boxX, boxY, nullptr ); break;
+		case ALCHEMY: Alchemy( b, rng, c ); break;
+		case HEXAGRAM: Hexagram( b, rng, c ); break;
+		case SACRED: Sacred( b, rng, c ); break;
+		case MANDALA: Mandala( b, rng, c ); break;
+		case SPIRO: Spiro( b, rng, c ); break;
+		case SCRIPT: Script( b, rng, c, boxX, boxY, nullptr ); break;
+		case TRUCHET: Truchet( b, rng, c, boxX, boxY, nullptr ); break;
+		case HEX: Hex( b, rng, c, boxX, boxY, nullptr ); break;
+		case LIGHTNING: Lightning( b, rng, c, boxX, boxY, nullptr ); break;
+		case TOPO: Topo( b, rng, c, boxX, boxY, nullptr ); break;
 		default: Hud( b, rng, c ); break;
 		}
 

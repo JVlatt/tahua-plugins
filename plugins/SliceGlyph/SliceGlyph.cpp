@@ -335,7 +335,7 @@ SliceGlyph::SliceGlyph()
 	AddSlicesFileParam();
 	// Names become shader uniforms, so the spaced versions are display names only.
 	std::vector< ParamOption::Option > styles;
-	for( int i = 0; i <= glyphs::STYLE_COUNT; ++i )
+	for( int i = 0; i < glyphs::STYLE_COUNT; ++i )
 		styles.push_back( { glyphs::STYLE_NAMES[ i ], (float)i } );
 	AddParam( style = ParamOption::Create( "Style", styles, glyphs::MIX ) );
 	AddParam( ParamRange::Create( "Complexity", 0.5f, { 0.0f, 1.0f } ) );
