@@ -114,5 +114,8 @@ Mesuré sur le preset de test (467 slices, 1080p, Release) : moins d'une millise
 
 ## Notes de version
 
+### 1.2 — 2026-12-08
+- Sélection plus fiable : quand Resolume renvoie d'un coup des valeurs qu'il gardait (en revenant sur le layer), les écrans et familles cochés ne changent plus tout seuls.
+
 ### 1.0 — 2026-11-26
 - Première version : 11 styles de symboles et un mode Mix ; tracés qui suivent la forme de chaque slice, de chaque famille ou de toutes les slices réunies (Fit Shape), ou un symbole dans le cercle inscrit ou le rectangle ; animations Write, Write + Erase et Comet, renouvellement à chaque cycle, décalage entre formes, scintillement, halo, sélection des écrans et familles.

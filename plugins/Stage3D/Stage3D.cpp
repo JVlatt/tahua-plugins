@@ -818,6 +818,13 @@ Stage3D::Stage3D()
 	SetParamVisibility( placementsIndex, false, false );
 
 	AddSelectionParams( true );// each family's z offset, in screen heights, on each screen
+
+	// Set by the plugin itself: the host may hold stale values of them (see SelectionUpdate).
+	for( unsigned int i = 0; i < 7; ++i )
+		TrackParam( firstPlacement + i );
+	TrackParam( movePresetIndex );
+	TrackParam( lightPresetIndex );
+	TrackParam( materialPresetIndex );
 }
 
 FFResult Stage3D::Init()
@@ -839,22 +846,23 @@ void Stage3D::Update()
 	SelectionUpdate selection = UpdateSelection();
 	if( selection.presetLoaded )
 		ShowScreenNames( editScreenIndex );
-	UpdatePlacement( selection.presetLoaded );
+	UpdatePlacement( selection.presetLoaded, selection.resynced );
 	UpdateModeVisibility();
-	ApplyMovePreset();
-	ApplyLightPreset();
-	ApplyMaterialPreset();
+	ApplyMovePreset( selection.resynced );
+	ApplyLightPreset( selection.resynced );
+	ApplyMaterialPreset( selection.resynced );
 	if( !selection.changed )
 		return;
 	ReleaseScreens();
 	UploadScreens();
 }
 
-void Stage3D::UpdatePlacement( bool reload )
+void Stage3D::UpdatePlacement( bool reload, bool resynced )
 {
 	// The host restores the saved placements (composition load, undo), or Edit Screen picks
-	// another screen: the placement parameters follow. Otherwise, a placement parameter that
-	// differs from what was shown was moved, and the edited screen takes the new placement.
+	// another screen, or the host sends back values it held: the placement parameters follow.
+	// Otherwise, a placement parameter that differs from what was shown was moved, and the
+	// edited screen takes the new placement.
 	bool restored = placementsText->text != readPlacements;
 	if( restored )
 	{
@@ -863,7 +871,7 @@ void Stage3D::UpdatePlacement( bool reload )
 	}
 	int count = (int)std::min( preset.screens.size(), (size_t)MAX_SCREENS );
 	int edit  = count > 0 ? std::clamp( (int)params[ editScreenIndex ]->GetValue(), 0, count - 1 ) : -1;
-	if( reload || restored || edit != editedScreen )
+	if( reload || restored || resynced || edit != editedScreen )
 	{
 		editedScreen = edit;
 		if( edit >= 0 )
@@ -894,11 +902,15 @@ void Stage3D::UpdateModeVisibility()
 		SetParamVisibility( i, mode == MODE_TEXTURE, true );
 }
 
-void Stage3D::ApplyMovePreset()
+// A preset picked as the host sends back values it held is a stale pick: it goes back to
+// Choose... without applying.
+void Stage3D::ApplyMovePreset( bool resynced )
 {
 	int choice = (int)params[ movePresetIndex ]->GetValue();
 	if( choice < 1 || choice > (int)std::size( MOVE_PRESETS ) )
 		return;
+	if( resynced )
+		return SetAndShow( movePresetIndex, 0.0f );
 	const MovePreset& movePreset = MOVE_PRESETS[ choice - 1 ];
 	for( unsigned int i = 0; i < 7; ++i )
 		SetAndShow( movePresetIndex + 1 + i, movePreset.move[ i ] );
@@ -908,21 +920,25 @@ void Stage3D::ApplyMovePreset()
 	SetAndShow( movePresetIndex, 0.0f );
 }
 
-void Stage3D::ApplyLightPreset()
+void Stage3D::ApplyLightPreset( bool resynced )
 {
 	int choice = (int)params[ lightPresetIndex ]->GetValue();
 	if( choice < 1 || choice > (int)std::size( LIGHT_PRESETS ) )
 		return;
+	if( resynced )
+		return SetAndShow( lightPresetIndex, 0.0f );
 	for( unsigned int i = 0; i < 17; ++i )
 		SetAndShow( lightPresetIndex + 1 + i, LIGHT_PRESETS[ choice - 1 ].values[ i ] );
 	SetAndShow( lightPresetIndex, 0.0f );
 }
 
-void Stage3D::ApplyMaterialPreset()
+void Stage3D::ApplyMaterialPreset( bool resynced )
 {
 	int choice = (int)params[ materialPresetIndex ]->GetValue();
 	if( choice < 1 || choice > (int)std::size( MATERIAL_PRESETS ) )
 		return;
+	if( resynced )
+		return SetAndShow( materialPresetIndex, 0.0f );
 	for( unsigned int i = 0; i < 17; ++i )
 		SetAndShow( materialIndex + i, MATERIAL_PRESETS[ choice - 1 ].values[ i ] );
 	SetAndShow( materialPresetIndex, 0.0f );

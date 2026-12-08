@@ -60,6 +60,9 @@ Les coordonnées sont normalisées par la taille de composition enregistrée dan
 
 ## Notes de version
 
+### 1.3 — 2026-12-08
+- Sélection plus fiable : quand Resolume renvoie d'un coup des valeurs qu'il gardait (en revenant sur le layer), les écrans et familles cochés ne changent plus tout seuls.
+
 ### 1.1 — 2026-11-02
 - Familles de slices choisies par écran : une liste Screen dans le panneau Slices, et les cases à cocher n'agissent que sur l'écran choisi.
 

@@ -144,6 +144,7 @@ void SliceEffect::AddSelectionParams( bool withOffsets )
 	familySearch             = ParamText::create( "Search" );
 	AddParam( familySearch );
 	SetParamGroup( searchIndex, "Slices" );
+	TrackParam( searchIndex );
 	firstFamilyBox = (unsigned int)params.size();
 	for( int i = 0; i < MAX_FAMILIES; ++i )
 	{
@@ -154,6 +155,7 @@ void SliceEffect::AddSelectionParams( bool withOffsets )
 		AddParam( ParamRange::Create( "Family" + std::to_string( i + 1 ) + "Offset", 0.0f, { -1.0f, 1.0f } ) );
 		SetParamGroup( index, "Slices" );
 		SetParamVisibility( index, false, false );
+		TrackParam( index );
 	}
 }
 
@@ -163,6 +165,31 @@ void SliceEffect::AddCheckbox( const std::string& name, const std::string& group
 	AddParam( ParamBool::Create( name, true ) );
 	SetParamGroup( index, group );
 	SetParamVisibility( index, false, false );
+	TrackParam( index );
+}
+
+void SliceEffect::TrackParam( unsigned int index )
+{
+	trackedParams.insert( index );
+}
+
+FFResult SliceEffect::SetFloatParameter( unsigned int index, float value )
+{
+	float before    = index < params.size() ? params[ index ]->GetValue() : 0.0f;
+	FFResult result = Effect::SetFloatParameter( index, value );
+	if( result == FF_SUCCESS && trackedParams.count( index ) != 0 && params[ index ]->GetValue() != before )
+		++trackedChanges;
+	return result;
+}
+
+FFResult SliceEffect::SetTextParameter( unsigned int index, const char* value )
+{
+	auto text          = index < params.size() ? std::dynamic_pointer_cast< ParamText >( params[ index ] ) : nullptr;
+	std::string before = text ? text->text : std::string();
+	FFResult result    = Effect::SetTextParameter( index, value );
+	if( result == FF_SUCCESS && trackedParams.count( index ) != 0 && text->text != before )
+		++trackedChanges;
+	return result;
 }
 
 unsigned int SliceEffect::AddScreenOption( const std::string& name, const std::string& displayName )
@@ -174,6 +201,7 @@ unsigned int SliceEffect::AddScreenOption( const std::string& name, const std::s
 	AddParam( ParamOption::Create( name, screens ) );
 	SetParamDisplayName( index, displayName, false );
 	SetParamElements( index, { "-" }, { 0.0f }, false );
+	TrackParam( index );
 	return index;
 }
 
@@ -232,12 +260,16 @@ SliceEffect::SelectionUpdate SliceEffect::UpdateSelection()
 		if( familyOffsetsText )
 			familyOffsets = ParseOffsets( familyOffsetsText->text );
 	}
+	bool resynced  = trackedChanges > 1;
+	trackedChanges = 0;
+	if( resynced && !reload && !restored )
+		Log( "the host sent back several earlier values at once: the selection is kept as it was" );
 	// Picking another screen only shows other checkboxes: the family checkboxes still show the
 	// previous screen's families, and must not be read as clicked.
 	int count    = (int)std::min( preset.screens.size(), (size_t)MAX_SCREENS );
 	int picked   = count > 0 ? std::clamp( (int)params[ familyScreenIndex ]->GetValue(), 0, count - 1 ) : -1;
 	bool toggled = false;
-	if( !reload && !restored )
+	if( !reload && !restored && !resynced )
 	{
 		toggled |= ReadCheckboxes( firstScreenBox, shownScreens, screenExclusions );
 		if( picked == familyScreen )
@@ -248,7 +280,7 @@ SliceEffect::SelectionUpdate SliceEffect::UpdateSelection()
 	}
 	// A new search only shows other checkboxes, like picking another screen.
 	bool searched = familySearch->text != shownSearch;
-	if( !reload && !restored && !toggled && picked == familyScreen && !searched )
+	if( !reload && !restored && !toggled && picked == familyScreen && !searched && !resynced )
 		return {};
 
 	shownScreens.clear();
@@ -287,7 +319,7 @@ SliceEffect::SelectionUpdate SliceEffect::UpdateSelection()
 		familyOffsetsText->text = JoinOffsets( familyOffsets );
 		RaiseParamEvent( familyOffsetsIndex, FF_EVENT_FLAG_VALUE );
 	}
-	return { reload, reload || restored || toggled };
+	return { reload, reload || restored || toggled, resynced };
 }
 
 void SliceEffect::ClearPreset()

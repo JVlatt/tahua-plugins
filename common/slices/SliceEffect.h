@@ -9,6 +9,11 @@
 // in between as they like: AddSlicesFileParam(), ..., AddSelectionParams().
 class SliceEffect : public ffglqs::Effect
 {
+public:
+	// Count the host's changes to the tracked parameters, for UpdateSelection().
+	FFResult SetFloatParameter( unsigned int index, float value ) override;
+	FFResult SetTextParameter( unsigned int index, const char* value ) override;
+
 protected:
 	static const int MAX_SCREENS  = 32;
 	static const int MAX_FAMILIES = 64;
@@ -17,7 +22,15 @@ protected:
 	{
 		bool presetLoaded = false;// a new file was read: preset changed
 		bool changed      = false;// the selected slices or their offsets changed (always true when presetLoaded)
+		// The host changed several tracked parameters at once since the last frame. A person
+		// changes one at a time: this is the host sending back values it held, which may be
+		// stale (values the plugin changed itself that the host missed). They must not be taken
+		// as clicks: the plugin shows its own state again instead.
+		bool resynced = false;
 	};
+	// Parameters whose meaning the plugin changes, or that it sets itself (checkboxes shown for
+	// other names, option lists reset after use...). The selection's own are tracked already.
+	void TrackParam( unsigned int index );
 
 	void AddSlicesFileParam();
 	// With withOffsets set, each family checkbox is followed by a slider that sets that family's
@@ -76,5 +89,7 @@ private:
 	std::vector< std::string > shownScreens; // name shown by each visible screen checkbox
 	std::vector< std::string > shownFamilies;// name shown by each visible family checkbox
 	int familyScreen = -1;                   // index of the screen whose families they are
+	std::set< unsigned int > trackedParams;
+	int trackedChanges = 0;// by the host, since the last UpdateSelection()
 	std::string shownSearch;                 // the search they match
 };

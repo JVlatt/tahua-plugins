@@ -59,5 +59,8 @@ Le coût dépend du nombre de points des contours : une slice découpée par un 
 
 ## Notes de version
 
+### 1.2 — 2026-12-08
+- Sélection plus fiable : quand Resolume renvoie d'un coup des valeurs qu'il gardait (en revenant sur le layer), les écrans et familles cochés ne changent plus tout seuls.
+
 ### 1.0 — 2026-11-04
 - Première version : contours des slices et polygons d'un preset Advanced Output, épaisseur, overscan, douceur, couleur, pulse sur le beat (épaisseur et opacité), modes Trace Fill et Comet avec décalage entre slices, sélection des écrans et familles.

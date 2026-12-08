@@ -45,11 +45,11 @@ private:
 		float low[ 2 ], high[ 2 ];
 	};
 
-	void UpdatePlacement( bool reload );
+	void UpdatePlacement( bool reload, bool resynced );
 	void UpdateModeVisibility();
-	void ApplyMovePreset();
-	void ApplyLightPreset();
-	void ApplyMaterialPreset();
+	void ApplyMovePreset( bool resynced );
+	void ApplyLightPreset( bool resynced );
+	void ApplyMaterialPreset( bool resynced );
 	// The point light this frame: its parameters, with its animation applied.
 	struct LightState
 	{

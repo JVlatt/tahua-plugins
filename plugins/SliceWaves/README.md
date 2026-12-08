@@ -56,5 +56,8 @@ Le décalage de chaque slice est recalculé quand le preset, la sélection, Offs
 
 ## Notes de version
 
+### 1.1 — 2026-12-08
+- Sélection plus fiable : quand Resolume renvoie d'un coup des valeurs qu'il gardait (en revenant sur le layer), les écrans et familles cochés ne changent plus tout seuls.
+
 ### 1.0 — 2026-11-26
 - Première version : formes de Waves par slice, forme Contour, décalages Random / Order / Neighbour.

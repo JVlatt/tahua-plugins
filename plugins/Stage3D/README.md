@@ -109,6 +109,9 @@ Les réglages de placement par écran ne sont pas animables : ils éditent l'éc
 
 ## Notes de version
 
+### 1.6 — 2026-12-08
+- Sélection plus fiable : quand Resolume renvoie d'un coup des valeurs qu'il gardait (en revenant sur le layer), les écrans et familles cochés ne changent plus tout seuls. Les placements d'écran et les listes Move, Light et Material Preset non plus : un preset renvoyé ainsi n'est pas réappliqué.
+
 ### 1.4 — 2026-11-04
 - Lumière : couleur de la lumière ponctuelle et de son reflet (Point Color), et couleur de l'éclairage de base (Global Color).
 
