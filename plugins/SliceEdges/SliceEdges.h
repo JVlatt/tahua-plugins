@@ -30,4 +30,5 @@ private:
 	std::shared_ptr< ffglqs::ParamOption > traceBeats;
 	double bars        = 0.0;// Bars seen since the plugin started, counted on each barPhase wrap.
 	float lastBarPhase = 0.0f;
+	double textureTime = 0.0;// Texture changes since the plugin started, at Speed's rate.
 };

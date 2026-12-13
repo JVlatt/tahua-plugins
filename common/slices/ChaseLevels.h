@@ -31,6 +31,9 @@ public:
 		int curve        = CURVE_LINEAR;
 		float speed      = 2.0f;
 		float elasticity = 0.0f;
+		// Each sample reads the brightest point within this distance, in input heights: thin shapes
+		// of the input reach the slices around them.
+		float reach = 0.0f;
 	};
 	// Leaves the viewport set to the 1 x sliceCount levels target: the caller restores its own.
 	void Update( const FFGLTextureStruct& input, const Settings& settings, ffglex::FFGLScreenQuad& quad );

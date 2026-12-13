@@ -52,6 +52,8 @@ SliceChase::SliceChase()
 
 	AddSlicesFileParam();
 	AddParam( ParamRange::Create( "Threshold", 0.5f, { 0.0f, 1.0f } ) );
+	// How far around each slice the mask is read, in mask heights: thin shapes reach wider.
+	AddParam( ParamRange::Create( "Reach", 0.0f, { 0.0f, 0.5f } ) );
 	// Seconds to go from off to on and back. Names become shader uniforms, so the
 	// spaced versions are display names only.
 	AddParam( ParamRange::Create( "FadeIn", 0.0f, { 0.0f, 10.0f } ) );
@@ -101,9 +103,9 @@ FFResult SliceChase::Render( ProcessOpenGLStruct* inputTextures )
 		return FF_SUCCESS;
 
 	// Pass 1: new level of each slice.
-	levels.Update( *inputTextures->inputTextures[ 0 ],
-	               { GetParam( "Threshold" )->GetValue(), GetParam( "FadeIn" )->GetValue(), GetParam( "FadeOut" )->GetValue(), deltaTime },
-	               quad );
+	ChaseLevels::Settings settings{ GetParam( "Threshold" )->GetValue(), GetParam( "FadeIn" )->GetValue(), GetParam( "FadeOut" )->GetValue(), deltaTime };
+	settings.reach = GetParam( "Reach" )->GetValue();
+	levels.Update( *inputTextures->inputTextures[ 0 ], settings, quad );
 	glViewport( currentViewport.x, currentViewport.y, currentViewport.width, currentViewport.height );
 
 	// Pass 2: draw the slices that are not off.

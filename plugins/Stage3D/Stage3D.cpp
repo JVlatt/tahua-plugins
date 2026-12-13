@@ -26,39 +26,21 @@ struct MovePreset
 	float move[ 7 ];
 	int curve;
 	float elasticity, speed;
+	float scatter = 0.0f;
+	bool invert   = false;
 };
 const MovePreset MOVE_PRESETS[] = {
 	{ "Pop Out", { 0.0f, 0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 1.2f }, ChaseLevels::CURVE_ELASTIC, 0.6f, 2.0f },
 	{ "Flip", { 0.0f, 0.0f, 0.1f, 180.0f, 0.0f, 0.0f, 1.0f }, ChaseLevels::CURVE_SMOOTH, 0.0f, 1.5f },
-	{ "Spin", { 0.0f, 0.0f, 0.05f, 0.0f, 0.0f, 180.0f, 1.0f }, ChaseLevels::CURVE_ELASTIC, 0.4f, 1.5f },
 	{ "Fall", { 0.0f, -0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f }, ChaseLevels::CURVE_BOUNCE, 0.5f, 2.0f },
 	{ "Zoom", { 0.0f, 0.0f, 0.1f, 0.0f, 0.0f, 0.0f, 2.0f }, ChaseLevels::CURVE_ELASTIC, 0.5f, 2.0f },
 	{ "Shrink", { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, ChaseLevels::CURVE_SMOOTH, 0.0f, 2.0f },
 	{ "Tilt", { 0.0f, 0.0f, 0.1f, 0.0f, 45.0f, 0.0f, 1.0f }, ChaseLevels::CURVE_ELASTIC, 0.3f, 1.5f },
 	{ "Lift", { 0.0f, 0.15f, 0.2f, -30.0f, 0.0f, 0.0f, 1.0f }, ChaseLevels::CURVE_ELASTIC, 0.2f, 1.5f },
-};
-
-// Ready-made materials, in the order of the Material parameters: Base Color (hue, saturation,
-// brightness, alpha), Emissive, Emissive Color (same), Bounce, Spread, Specular, Glossiness,
-// Fresnel, Metallic, Reflection, Iridescence.
-struct MaterialPreset
-{
-	const char* name;
-	float values[ 17 ];
-};
-const MaterialPreset MATERIAL_PRESETS[] = {
-	{ "Default", { 0.0f, 0.0f, 0.25f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 2.0f, 0.05f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f } },
-	{ "Chrome", { 0.0f, 0.0f, 0.9f, 1.0f, 0.6f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.05f, 2.0f, 0.9f, 0.3f, 1.0f, 0.9f, 0.0f } },
-	{ "Mirror", { 0.0f, 0.0f, 1.0f, 1.0f, 0.3f, 0.0f, 0.0f, 1.0f, 1.0f, 0.5f, 0.05f, 3.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f } },
-	{ "Gold", { 0.12f, 0.7f, 0.9f, 1.0f, 0.5f, 0.1f, 0.3f, 1.0f, 1.0f, 1.0f, 0.05f, 2.0f, 0.75f, 0.2f, 1.0f, 0.7f, 0.0f } },
-	{ "Copper", { 0.05f, 0.65f, 0.8f, 1.0f, 0.5f, 0.05f, 0.3f, 1.0f, 1.0f, 1.0f, 0.05f, 1.5f, 0.6f, 0.2f, 1.0f, 0.6f, 0.0f } },
-	{ "Brushed Steel", { 0.0f, 0.0f, 0.6f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.05f, 1.0f, 0.35f, 0.1f, 1.0f, 0.6f, 0.0f } },
-	{ "Glass", { 0.55f, 0.1f, 0.3f, 0.15f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 2.0f, 0.05f, 3.0f, 0.9f, 0.8f, 0.0f, 0.5f, 0.0f } },
-	{ "Plastic", { 0.6f, 0.7f, 0.6f, 1.0f, 0.8f, 0.0f, 0.0f, 1.0f, 1.0f, 2.0f, 0.05f, 1.0f, 0.6f, 0.1f, 0.0f, 0.15f, 0.0f } },
-	{ "Matte", { 0.0f, 0.0f, 0.15f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 2.0f, 0.05f, 0.2f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f } },
-	{ "Pearl", { 0.1f, 0.1f, 0.9f, 1.0f, 0.6f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.05f, 1.0f, 0.7f, 0.4f, 0.0f, 0.3f, 0.4f } },
-	{ "Holographic", { 0.75f, 0.3f, 0.8f, 0.6f, 0.8f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.05f, 2.0f, 0.8f, 0.5f, 0.5f, 0.5f, 1.0f } },
-	{ "Neon Tube", { 0.0f, 0.0f, 0.05f, 1.0f, 2.0f, 0.0f, 0.0f, 1.0f, 1.0f, 6.0f, 0.1f, 0.5f, 0.8f, 0.2f, 0.0f, 0.1f, 0.0f } },
+	// Each piece a little off its place, in its own direction: they settle in place when on, or
+	// leave it.
+	{ "Assemble", { 0.1f, 0.1f, 0.1f, 25.0f, 25.0f, 25.0f, 1.0f }, ChaseLevels::CURVE_ELASTIC, 0.3f, 1.5f, 1.0f, true },
+	{ "Disassemble", { 0.1f, 0.1f, 0.1f, 25.0f, 25.0f, 25.0f, 1.0f }, ChaseLevels::CURVE_ELASTIC, 0.3f, 1.5f, 1.0f, false },
 };
 
 // The light's animations, on top of its parameters, in time with the host's tempo.
@@ -69,41 +51,25 @@ enum LightAnimation
 	ANIMATION_SWEEP,      // swings from side to side
 	ANIMATION_PULSE,      // flashes at each cycle, then fades
 	ANIMATION_STROBE,     // on at the start of each cycle only
-	ANIMATION_FLICKER,    // dims at random
-	ANIMATION_COLOR_CYCLE,// goes round the colour wheel and back
-	ANIMATION_POLICE,     // red on one side, blue on the other, flashing
-	ANIMATION_DISCO,      // orbits, jumping through 8 colours
 };
-const char* const ANIMATION_NAMES[] = { "None", "Orbit", "Sweep", "Pulse", "Strobe", "Flicker", "Color Cycle", "Police", "Disco" };
+const char* const ANIMATION_NAMES[] = { "None", "Orbit", "Sweep", "Pulse", "Strobe" };
 // Animation Rate: the length of a cycle, and how many fit in a 4/4 bar.
 const char* const RATE_NAMES[] = { "4 Bars", "2 Bars", "1 Bar", "1/2 Bar", "1 Beat", "1/2 Beat", "1/4 Beat" };
 const float CYCLES_PER_BAR[]   = { 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
 
-// Ready-made lights, in the order of the Light parameters: X, Y, Z, Intensity, Global
-// Illumination, Point Color (hue, saturation, brightness, alpha), Global Color (same), Softness,
-// Animation, Animation Rate, Animation Amount.
+// Ready-made lights, in the order of the Light parameters: Key Angle, Key Height, Key Intensity,
+// Key Color (hue, saturation, brightness, alpha), Ambient, Ambient Color (same), Softness, Point
+// X, Y, Z, Point Intensity, Point Color (same), Animation, Animation Rate, Animation Amount.
 struct LightPreset
 {
 	const char* name;
-	float values[ 17 ];
+	float values[ 24 ];
 };
 const LightPreset LIGHT_PRESETS[] = {
-	{ "Flat", { 0.0f, 0.5f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, ANIMATION_NONE, 2.0f, 1.0f } },
-	{ "Studio", { 0.6f, 1.0f, 1.5f, 2.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.75f, 1.0f, 0.7f, ANIMATION_NONE, 2.0f, 1.0f } },
-	{ "Soft Box", { 0.0f, 0.4f, 1.2f, 1.5f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.9f, 1.0f, 1.0f, ANIMATION_NONE, 2.0f, 1.0f } },
-	{ "Spotlight", { 0.0f, 1.5f, 0.6f, 4.0f, 0.0f, 0.1f, 0.15f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.2f, ANIMATION_NONE, 2.0f, 1.0f } },
-	{ "Backlight", { 0.0f, 0.5f, -1.5f, 4.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.4f, 1.0f, 0.3f, ANIMATION_NONE, 2.0f, 1.0f } },
-	{ "Sunset", { -1.5f, 0.2f, 0.8f, 3.0f, 1.0f, 0.07f, 0.8f, 1.0f, 1.0f, 0.75f, 0.4f, 0.5f, 1.0f, 0.6f, ANIMATION_NONE, 2.0f, 1.0f } },
-	{ "Night", { 0.8f, 1.2f, 0.6f, 2.5f, 1.0f, 0.58f, 0.4f, 1.0f, 1.0f, 0.64f, 0.7f, 0.35f, 1.0f, 0.5f, ANIMATION_NONE, 2.0f, 1.0f } },
-	{ "Neon", { -1.0f, 0.0f, 0.8f, 3.5f, 1.0f, 0.85f, 0.9f, 1.0f, 1.0f, 0.5f, 0.8f, 0.4f, 1.0f, 0.4f, ANIMATION_NONE, 2.0f, 1.0f } },
-	{ "Orbit", { 1.2f, 0.8f, 0.0f, 3.0f, 1.0f, 0.08f, 0.5f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 1.0f, 0.6f, ANIMATION_ORBIT, 1.0f, 1.0f } },
-	{ "Searchlight", { 0.0f, 1.0f, 1.0f, 4.0f, 1.0f, 0.12f, 0.1f, 1.0f, 1.0f, 0.62f, 0.5f, 0.2f, 1.0f, 0.2f, ANIMATION_SWEEP, 2.0f, 0.7f } },
-	{ "Beat Pulse", { 0.0f, 0.5f, 1.2f, 4.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 1.0f, 0.6f, ANIMATION_PULSE, 4.0f, 0.9f } },
-	{ "Strobe", { 0.0f, 0.5f, 1.2f, 5.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.5f, ANIMATION_STROBE, 5.0f, 1.0f } },
-	{ "Candle", { 0.3f, 0.2f, 0.6f, 2.5f, 1.0f, 0.07f, 0.75f, 1.0f, 1.0f, 0.05f, 0.6f, 0.3f, 1.0f, 0.8f, ANIMATION_FLICKER, 4.0f, 0.4f } },
-	{ "Rainbow", { 0.0f, 0.6f, 1.2f, 3.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.4f, 1.0f, 0.6f, ANIMATION_COLOR_CYCLE, 0.0f, 1.0f } },
-	{ "Police", { 1.0f, 0.6f, 0.8f, 4.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.25f, 1.0f, 0.4f, ANIMATION_POLICE, 3.0f, 0.8f } },
-	{ "Disco", { 1.0f, 0.8f, 0.5f, 4.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.75f, 0.5f, 0.2f, 1.0f, 0.5f, ANIMATION_DISCO, 2.0f, 1.0f } },
+	{ "Neutral", { 35.0f, 45.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, ANIMATION_NONE, 2.0f, 1.0f } },
+	{ "Top", { 0.0f, 80.0f, 1.3f, 0.0f, 0.0f, 1.0f, 1.0f, 0.25f, 0.0f, 0.0f, 1.0f, 1.0f, 0.2f, 0.0f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, ANIMATION_NONE, 2.0f, 1.0f } },
+	{ "Warm & Cool", { -45.0f, 35.0f, 1.2f, 0.08f, 0.5f, 1.0f, 1.0f, 0.4f, 0.6f, 0.5f, 1.0f, 1.0f, 0.3f, 0.0f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, ANIMATION_NONE, 2.0f, 1.0f } },
+	{ "Beat Pulse", { 35.0f, 45.0f, 0.8f, 0.0f, 0.0f, 1.0f, 1.0f, 0.3f, 0.0f, 0.0f, 1.0f, 1.0f, 0.2f, 0.0f, 0.5f, 1.2f, 3.0f, 0.0f, 0.0f, 1.0f, 1.0f, ANIMATION_PULSE, 4.0f, 0.9f } },
 };
 
 const float PI = 3.14159265358979f;
@@ -133,6 +99,14 @@ uniform sampler2D levels;
 uniform vec3 move;
 uniform vec3 turn;
 uniform float scale;
+uniform float scatter;
+uniform float invertMove;
+
+// -1 to 1, a different one for each slice and seed.
+vec3 Random( float slice, float seed )
+{
+	return fract( sin( vec3( slice * 12.9898 + seed, slice * 78.233 + seed * 2.0, slice * 37.719 + seed * 3.0 ) ) * 43758.5453 ) * 2.0 - 1.0;
+}
 
 // Same order as the screens: around z, then x, then y.
 mat3 Rotation( vec3 degrees )
@@ -152,8 +126,11 @@ vec3 Place( vec2 outputPosition, float depth, float slice, vec3 centre )
 	if( slice >= 0.0 && mode == 2 )
 	{
 		float level = texelFetch( levels, ivec2( 0, int( slice ) ), 0 ).g;// the spring's: it overshoots
+		level       = mix( level, 1.0 - level, invertMove );
 		vec3 pivot  = vec3( ( centre.xy - 0.5 ) * screen, centre.z );
-		position    = pivot + move * level + Rotation( turn * level ) * ( ( position - pivot ) * max( mix( 1.0, scale, level ), 0.0 ) );
+		vec3 moved  = move * mix( vec3( 1.0 ), Random( slice, 1.0 ), scatter );
+		vec3 turned = turn * mix( vec3( 1.0 ), Random( slice, 2.0 ), scatter );
+		position    = pivot + moved * level + Rotation( turned * level ) * ( ( position - pivot ) * max( mix( 1.0, scale, level ), 0.0 ) );
 	}
 	return position;
 }
@@ -176,7 +153,6 @@ out vec3 viewPosition;
 out vec2 vOutput;// where on the screen, 0 to 1
 out float vDepth;// 1 on the front faces, 0 at the back of the extrusion
 flat out int vSlice;
-flat out int vSide;
 flat out float vFamily;
 
 void main()
@@ -189,7 +165,6 @@ void main()
 	vOutput       = outputPosition;
 	vDepth        = depth;
 	vSlice        = int( slice );
-	vSide         = int( side );
 	vFamily       = family;
 }
 )";
@@ -250,8 +225,8 @@ void main()
 )";
 
 // Textures are premultiplied, and so is what is drawn: blended with ONE, ONE_MINUS_SRC_ALPHA.
-// Sides and back faces are lit by a light at the camera, so the volume reads; front faces keep
-// their colours untouched.
+// The base shading is a key light from a direction fixed in the scene, over an ambiance from all
+// around: every face takes a shade from where it faces, and the volume reads.
 // In Texture mode, the slices are made of the base colour, lit, and the layer glows on top of
 // it. The glow spills onto what is around it: every face is lit by the layer blurred around
 // where the face takes it from, so the sides of a slice light up where the glow reaches its
@@ -261,24 +236,21 @@ const char screenFragmentShader[] = R"(
 uniform sampler2D inputTexture;
 uniform sampler2D spill;// the layer, mipmapped
 uniform int mode;
-uniform vec4 color;
 uniform float backdrop;
 uniform vec3 lightPosition;// in view space
 uniform float lightIntensity;
 uniform vec3 lightColor;
-uniform vec3 globalColor;
 uniform float softness;
-uniform int globalIllumination;
+uniform vec3 keyDirection;// towards the key light, in the scene
+uniform vec3 keyColor;    // times its intensity
+uniform vec3 ambientColor;// times its level
+uniform mat3 viewToWorld;// turns view space directions into scene ones
+uniform float depthFade;
+uniform vec2 depthRange;// nearest and farthest the scene is from the camera
 uniform vec4 baseColor;
 uniform vec3 emissive;// the layer's glow, per channel
 uniform float bounce;// 0 when the glow lights nothing
 uniform float spread;// blur radius, in layer heights
-uniform float specular;
-uniform float glossiness;
-uniform float fresnel;
-uniform float metallic;
-uniform float reflection;
-uniform float iridescence;
 uniform vec4 color2;  // the other end of the gradient, and the other colour of the variations
 uniform int gradient; // 0 none, 1 vertical, 2 horizontal, 3 diagonal, 4 radial, 5 depth
 uniform int variation;// 0 none, 1 alternate, 2 random hue, 3 family hue, 4 random mix
@@ -289,7 +261,6 @@ in vec2 uv;
 in vec2 spillUV;
 in vec3 viewPosition;
 flat in int vSlice;
-flat in int vSide;
 out vec4 fragColor;
 
 vec3 HueShift( vec3 rgb, float turn )
@@ -302,6 +273,44 @@ vec3 HueShift( vec3 rgb, float turn )
 	vec3 hsv = vec3( abs( q.z + ( q.w - q.y ) / ( 6.0 * d + 1e-10 ) ), d / ( q.x + 1e-10 ), q.x );
 	vec3 c   = clamp( abs( fract( hsv.x + turn + vec3( 0.0, 2.0 / 3.0, 1.0 / 3.0 ) ) * 6.0 - 3.0 ) - 1.0, 0.0, 1.0 );
 	return hsv.z * mix( vec3( 1.0 ), c, hsv.y );
+}
+
+// The base light on a face, from its normal in the scene: the key light, wrapped around the faces by
+// Softness, and the ambiance, brighter from above than from below.
+vec3 BaseLight( vec3 n )
+{
+	float key = max( ( dot( n, keyDirection ) + softness ) / ( 1.0 + softness ), 0.0 );
+	return keyColor * key + ambientColor * mix( 0.6, 1.0, 0.5 + 0.5 * n.y );
+}
+
+// How much a direction of the scene falls in a soft box: a lit panel facing the scene from centre,
+// half as wide and high as halfSize (in tangents), its edges softer with blur.
+float Box( vec3 d, vec3 centre, vec2 halfSize, float blur )
+{
+	vec3 c       = normalize( centre );
+	vec3 right   = normalize( cross( vec3( 0.0, 1.0, 0.0 ), c ) );
+	vec3 up      = cross( c, right );
+	float facing = dot( d, c );
+	if( facing <= 0.0 )
+		return 0.0;
+	vec2 inside = 1.0 - smoothstep( halfSize - blur, halfSize + blur, abs( vec2( dot( d, right ), dot( d, up ) ) / facing ) );
+	return inside.x * inside.y;
+}
+
+// What the satin finish reflects in a direction of the scene, blurred: a studio around it, a sky
+// brighter towards the horizon over a dimmer floor, with soft boxes in front (high and low), above
+// and on the sides.
+float Studio( vec3 d )
+{
+	const float blur = 0.4;
+	float sky   = mix( 0.8, 0.4, sqrt( max( d.y, 0.0 ) ) );
+	float base  = mix( 0.3, sky, smoothstep( -0.5 * blur - 0.01, 0.5 * blur + 0.01, d.y ) );
+	float boxes = 2.0 * Box( d, vec3( 0.0, 0.4, 1.0 ), vec2( 1.0, 0.5 ), blur )
+	            + 1.5 * Box( d, vec3( 0.0, -0.4, 1.0 ), vec2( 1.0, 0.3 ), blur )
+	            + 2.5 * Box( d, vec3( 0.0, 1.0, 0.3 ), vec2( 0.6, 0.4 ), blur )
+	            + 2.0 * Box( d, vec3( -1.0, 0.1, 0.4 ), vec2( 0.12, 0.7 ), blur )
+	            + 2.0 * Box( d, vec3( 1.0, 0.1, 0.4 ), vec2( 0.12, 0.7 ), blur );
+	return base + 0.55 * boxes;
 }
 
 // The slice's colour here: first its colour and color2 picked or varied per slice or family,
@@ -338,15 +347,12 @@ void main()
 		fragColor = vec4( vec3( 0.25 ), 1.0 ) * backdrop;
 		return;
 	}
-	vec4 fill = Fill( mode == 0 ? baseColor : color );
+	vec4 fill = Fill( baseColor );
 	// The face's normal, turned towards the camera: the side that is seen is the side lit.
 	vec3 normal = normalize( cross( dFdx( viewPosition ), dFdy( viewPosition ) ) );
 	if( dot( normal, viewPosition ) > 0.0 )
 		normal = -normal;
-	// Base shading, unless turned off so that only the point light shows the slices.
-	// Softness lightens the sides towards the front faces.
-	float facing = abs( dot( normal, normalize( viewPosition ) ) );
-	vec3 light   = globalColor * ( globalIllumination == 0 ? 0.0 : vSide != 0 ? mix( 0.3 + 0.5 * facing, 0.75 + 0.25 * facing, softness ) : 1.0 );
+	vec3 light = BaseLight( viewToWorld * normal );
 
 	// Point light, added on top in its colour: diffuse, fading with the square of the distance.
 	// Softness wraps it around the faces it barely reaches, and makes it fade slower.
@@ -355,14 +361,6 @@ void main()
 	float diffuse       = max( ( dot( normal, toLight / lightDistance ) + softness ) / ( 1.0 + softness ), 0.0 );
 	float falloff       = 1.0 / ( 1.0 + lightDistance * lightDistance * ( 1.0 - 0.75 * softness ) );
 	light += lightColor * lightIntensity * diffuse * falloff;
-
-	// In Color and Chase modes (where the layer is the mask) the slices are filled with the colour.
-	if( mode != 0 )
-	{
-		vec4 surface = vec4( fill.rgb, 1.0 ) * fill.a;
-		fragColor    = vec4( surface.rgb * light, surface.a );
-		return;
-	}
 
 	// The spill: the centre and two rings of taps, read from the mip level whose texels are as
 	// far apart as the taps, so that the blur is smooth at any radius. The outer ring weighs
@@ -383,35 +381,25 @@ void main()
 		}
 		received += bounce * emissive * sum / 10.0;
 	}
-	// Iridescence: a rainbow that turns with the angle the face is seen from. It tints the base
-	// colour, and what the face reflects. Metal reflects in its own colour and scatters none.
-	vec3 toEye   = -normalize( viewPosition );
-	float seen   = max( dot( normal, toEye ), 0.0 );
-	vec3 rainbow = 0.5 + 0.5 * cos( 6.2831853 * ( vec3( 0.0, 0.33, 0.67 ) + 1.5 * seen + 0.5 * viewPosition.y ) );
-	vec3 base    = fill.rgb * mix( vec3( 1.0 ), 2.0 * rainbow, 0.5 * iridescence );
-	vec3 tint    = mix( mix( vec3( 1.0 ), base, metallic ), rainbow, iridescence );
+	// In Color and Chase modes the layer is the mask: it neither shows nor glows.
+	vec4 layer   = mode == 0 ? texture( inputTexture, uv ) : vec4( 0.0 );
+	vec4 surface = vec4( fill.rgb * fill.a * received + layer.rgb * emissive, fill.a + layer.a * ( 1.0 - fill.a ) );
 
-	vec4 layer   = texture( inputTexture, uv );
-	vec4 surface = vec4( base * fill.a * received * ( 1.0 - metallic ) + layer.rgb * emissive, fill.a + layer.a * ( 1.0 - fill.a ) );
-
-	// Glass. Seen edge-on, the face turns into a mirror of the light it receives, opaque.
-	surface = mix( surface, vec4( received * tint, 1.0 ), fresnel * pow( 1.0 - seen, 3.0 ) );
-
-	// Reflection of the surroundings: the layer, as if it stood around the scene, blurrier as
-	// the surface is rougher, over a sky in the base lighting's colour. As opaque as it is bright.
-	vec3 mirrored = vec3( 0.0 );
-	if( reflection > 0.0 )
-	{
-		vec3 r       = reflect( -toEye, normal );
-		float levels = log2( float( textureSize( spill, 0 ).y ) );
-		vec3 sky     = globalColor * ( 0.15 + 0.5 * clamp( r.y * 0.5 + 0.5, 0.0, 1.0 ) );
-		mirrored     = reflection * tint * ( sky + textureLod( spill, 0.5 + 0.5 * r.xy, ( 1.0 - glossiness ) * 0.8 * levels ).rgb );
-	}
-	// The point light's highlight, in the colour the surface reflects, as opaque as it is bright.
+	// The satin finish, the same under any lighting: a soft sheen of the studio around the scene, in
+	// the ambiance's colour,
+	// stronger on the faces seen edge-on (a light rim), and a broad highlight of the point light.
+	// As opaque as it is bright.
+	vec3 toEye     = -normalize( viewPosition );
+	float rim      = pow( 1.0 - max( dot( normal, toEye ), 0.0 ), 3.0 );
+	vec3 sheen     = 2.0 * ambientColor * Studio( normalize( viewToWorld * reflect( -toEye, normal ) ) ) * ( 0.06 + 0.5 * rim );
 	vec3 halfway   = normalize( toLight / lightDistance + toEye );
-	vec3 highlight = tint * lightColor * specular * lightIntensity * pow( max( dot( normal, halfway ), 0.0 ), exp2( 1.0 + 10.0 * glossiness ) ) / ( 1.0 + lightDistance * lightDistance );
-	vec3 added     = highlight + mirrored;
+	vec3 highlight = lightColor * lightIntensity * 0.25 * pow( max( dot( normal, halfway ), 0.0 ), 24.0 ) * falloff;
+	vec3 added     = sheen + highlight;
 	fragColor      = vec4( surface.rgb + added, min( surface.a + max( added.r, max( added.g, added.b ) ), 1.0 ) );
+
+	// Depth Fade: darker as the face is farther in the scene, black at the farthest with 1.
+	float far       = clamp( ( -viewPosition.z - depthRange.x ) / max( depthRange.y - depthRange.x, 1e-4 ), 0.0, 1.0 );
+	fragColor.rgb  *= 1.0 - depthFade * far;
 }
 )";
 
@@ -628,6 +616,8 @@ Stage3D::Stage3D()
 	AddParam( ParamOption::Create( "Mode", { { "Texture", 0.0f }, { "Color", 1.0f }, { "Chase", 2.0f } } ) );
 	thresholdIndex = (unsigned int)params.size();
 	AddParam( ParamRange::Create( "Threshold", 0.5f, { 0.0f, 1.0f } ) );
+	// How far around each slice the layer is read, in layer heights: thin shapes reach wider.
+	AddParam( ParamRange::Create( "Reach", 0.0f, { 0.0f, 0.5f } ) );
 	AddParam( ParamRange::Create( "Smooth", 0.0f, { 0.0f, 10.0f } ) );// seconds to the target and back
 	// How the slices follow that move (ChaseLevels::Curve), how much they overshoot or bounce,
 	// and how fast, in Hz.
@@ -656,14 +646,32 @@ Stage3D::Stage3D()
 	const char* moveNames[] = { "Move X", "Move Y", "Move Z", "Rotate X", "Rotate Y", "Rotate Z", "Scale" };
 	for( unsigned int i = 0; i < 7; ++i )
 		SetParamDisplayName( (unsigned int)params.size() - 7 + i, moveNames[ i ], false );
-	colorIndex = (unsigned int)params.size();
-	AddHueColorParam( "Color" );
-	for( unsigned int i = thresholdIndex; i < colorIndex + 4; ++i )
-		SetParamVisibility( i, false, false );// Texture mode: neither chase nor color
+	// Scatter: each slice moves and turns in its own direction, up to the amounts above on each
+	// axis. Invert: the slices are moved while the mask is off, and in place when it is on.
+	AddParam( ParamRange::Create( "Scatter", 0.0f, { 0.0f, 1.0f } ) );
+	AddParam( ParamBool::Create( "Invert", false ) );
+	for( unsigned int i = thresholdIndex; i < movePresetIndex + 10; ++i )
+		SetParamVisibility( i, false, false );// Texture mode: no chase
 	AddParam( ParamRange::Create( "Backdrop", 0.2f, { 0.0f, 1.0f } ) );
 	AddParam( ParamRange::Create( "Extrude", 0.0f, { 0.0f, 1.0f } ) );// slice thickness, in screen heights
 
-	// The slices' colour (Base Color, or Color) and Color 2: a gradient from one to the other,
+	// All modes: the slices are made of the base colour, lit, with a satin finish. Texture mode:
+	// the layer glows on top of it (Emissive, tinted by its colour), spilling onto what is around
+	// it (Bounce, Spread). Base Color's alpha is the opacity of the slices; it starts dark grey, so
+	// that the glow shows. Gradient and Edges follow, in the same group.
+	materialIndex = (unsigned int)params.size();
+	AddParam( Param::Create( "BaseColor", FF_TYPE_HUE, 0.0f ) );
+	AddParam( Param::Create( "BaseColor_saturation", FF_TYPE_SATURATION, 0.0f ) );
+	AddParam( Param::Create( "BaseColor_brightness", FF_TYPE_BRIGHTNESS, 0.25f ) );
+	AddParam( Param::Create( "BaseColor_alpha", FF_TYPE_ALPHA, 1.0f ) );
+	SetParamDisplayName( materialIndex, "Base Color", false );
+	AddParam( ParamRange::Create( "Emissive", 1.0f, { 0.0f, 2.0f } ) );
+	AddHueColorParam( "EmissiveColor" );
+	SetParamDisplayName( materialIndex + 5, "Emissive Color", false );
+	AddParam( ParamRange::Create( "Bounce", 2.0f, { 0.0f, 10.0f } ) );
+	AddParam( ParamRange::Create( "Spread", 0.05f, { 0.0f, 0.5f } ) );// how far the glow spills, in layer heights
+
+	// The slices' colour (Base Color) and Color 2: a gradient from one to the other,
 	// and variations per slice or per family. All modes.
 	unsigned int firstGradient = (unsigned int)params.size();
 	std::vector< ParamOption::Option > gradients, variations;
@@ -678,8 +686,6 @@ Stage3D::Stage3D()
 	AddParam( Param::Create( "Color2_brightness", FF_TYPE_BRIGHTNESS, 0.8f ) );
 	AddParam( Param::Create( "Color2_alpha", FF_TYPE_ALPHA, 1.0f ) );
 	SetParamDisplayName( firstGradient + 2, "Color 2", false );
-	for( unsigned int i = firstGradient; i < params.size(); ++i )
-		SetParamGroup( i, "Gradient" );
 
 	// Edges: lines of Edge Width pixels (at 1080 high) along the slices' outlines, front and back,
 	// and their sharp corners; 0 hides them. Edge Glow adds a halo. See Through is how much of
@@ -691,70 +697,40 @@ Stage3D::Stage3D()
 	AddParam( ParamRange::Create( "SeeThrough", 0.3f, { 0.0f, 1.0f } ) );
 	const char* edgeNames[] = { "Edge Width", "Edge Color", "", "", "", "Edge Glow", "See Through" };
 	for( unsigned int i = 0; i < 7; ++i )
-	{
 		if( *edgeNames[ i ] )
 			SetParamDisplayName( firstEdge + i, edgeNames[ i ], false );
-		SetParamGroup( firstEdge + i, "Edges" );
-	}
-
-	// Texture mode: the slices are made of the base colour, lit, and the layer glows on top of
-	// it (Emissive, tinted by its colour), spilling onto what is around it (Bounce, Spread). Base Color's
-	// alpha is the opacity of the slices; it starts dark grey, so that the glow shows. Material
-	// Preset works like Move Preset.
-	materialPresetIndex = (unsigned int)params.size();
-	std::vector< ParamOption::Option > materialPresets = { { "Choose...", 0.0f } };
-	for( const MaterialPreset& materialPreset : MATERIAL_PRESETS )
-		materialPresets.push_back( { materialPreset.name, (float)materialPresets.size() } );
-	AddParam( ParamOption::Create( "MaterialPreset", materialPresets ) );
-	SetParamDisplayName( materialPresetIndex, "Material Preset", false );
-	materialIndex = (unsigned int)params.size();
-	AddParam( Param::Create( "BaseColor", FF_TYPE_HUE, 0.0f ) );
-	AddParam( Param::Create( "BaseColor_saturation", FF_TYPE_SATURATION, 0.0f ) );
-	AddParam( Param::Create( "BaseColor_brightness", FF_TYPE_BRIGHTNESS, 0.25f ) );
-	AddParam( Param::Create( "BaseColor_alpha", FF_TYPE_ALPHA, 1.0f ) );
-	SetParamDisplayName( materialIndex, "Base Color", false );
-	AddParam( ParamRange::Create( "Emissive", 1.0f, { 0.0f, 2.0f } ) );
-	AddHueColorParam( "EmissiveColor" );
-	SetParamDisplayName( materialIndex + 5, "Emissive Color", false );
-	AddParam( ParamRange::Create( "Bounce", 2.0f, { 0.0f, 10.0f } ) );
-	AddParam( ParamRange::Create( "Spread", 0.05f, { 0.0f, 0.5f } ) );// how far the glow spills, in layer heights
-	// Glass: a highlight of the point light (Specular, sharper with Glossiness), and faces that
-	// turn opaque and reflect the light they receive as they are seen edge-on (Fresnel).
-	AddParam( ParamRange::Create( "Specular", 0.0f, { 0.0f, 5.0f } ) );
-	AddParam( ParamRange::Create( "Glossiness", 0.5f, { 0.0f, 1.0f } ) );
-	AddParam( ParamRange::Create( "Fresnel", 0.0f, { 0.0f, 1.0f } ) );
-	// Metal: reflects in the base colour, and does not scatter it. Reflection: mirrors the layer
-	// around the scene, blurred by the lack of Glossiness. Iridescence: colours that turn with
-	// the angle the slices are seen from.
-	AddParam( ParamRange::Create( "Metallic", 0.0f, { 0.0f, 1.0f } ) );
-	AddParam( ParamRange::Create( "Reflection", 0.0f, { 0.0f, 1.0f } ) );
-	AddParam( ParamRange::Create( "Iridescence", 0.0f, { 0.0f, 1.0f } ) );
-	for( unsigned int i = materialPresetIndex; i < params.size(); ++i )
+	for( unsigned int i = materialIndex; i < params.size(); ++i )
 		SetParamGroup( i, "Material" );
 
-	// A point light in the scene, added to the base shading; off at intensity 0. Light Preset
-	// works like Move Preset. Softness wraps the light around the faces, lightens the shaded
-	// sides and carries the point light further.
-	unsigned int firstLight = (unsigned int)params.size();
-	lightPresetIndex        = firstLight;
+	// The base shading: a key light from a direction of the scene (Key Angle, around the vertical
+	// axis from the front; Key Height, above the horizon), over an ambiance from all around. Their
+	// colours' alpha dims them. Softness wraps the key light and the point light around the faces
+	// and carries the point light further. Light Preset works like Move Preset.
+	lightPresetIndex = (unsigned int)params.size();
 	std::vector< ParamOption::Option > lightPresets = { { "Choose...", 0.0f } };
 	for( const LightPreset& lightPreset : LIGHT_PRESETS )
 		lightPresets.push_back( { lightPreset.name, (float)lightPresets.size() } );
 	AddParam( ParamOption::Create( "LightPreset", lightPresets ) );
 	SetParamDisplayName( lightPresetIndex, "Light Preset", false );
-	++firstLight;
+	unsigned int firstLight = (unsigned int)params.size();
+	AddParam( ParamRange::Create( "KeyAngle", 35.0f, { -180.0f, 180.0f } ) );
+	AddParam( ParamRange::Create( "KeyHeight", 45.0f, { -90.0f, 90.0f } ) );
+	AddParam( ParamRange::Create( "KeyIntensity", 1.0f, { 0.0f, 3.0f } ) );
+	AddHueColorParam( "KeyColor" );
+	AddParam( ParamRange::Create( "Ambient", 0.5f, { 0.0f, 1.0f } ) );
+	AddHueColorParam( "AmbientColor" );
+	AddParam( ParamRange::Create( "Softness", 0.0f, { 0.0f, 1.0f } ) );
+	// A point light in the scene, added on top; off at intensity 0.
 	AddParam( ParamRange::Create( "LightX", 0.0f, { -2.0f, 2.0f } ) );
 	AddParam( ParamRange::Create( "LightY", 0.5f, { -2.0f, 2.0f } ) );
 	AddParam( ParamRange::Create( "LightZ", 1.0f, { -2.0f, 2.0f } ) );
 	AddParam( ParamRange::Create( "LightIntensity", 0.0f, { 0.0f, 5.0f } ) );
-	AddParam( ParamBool::Create( "GlobalIllumination", true ) );
 	AddHueColorParam( "LightColor" );// its alpha dims the light, like Intensity
-	AddHueColorParam( "GlobalColor" );// the base shading's; its alpha dims it
-	const char* lightNames[] = { "X", "Y", "Z", "Intensity", "Global Illumination", "Point Color" };
-	for( unsigned int i = 0; i < 6; ++i )
-		SetParamDisplayName( firstLight + i, lightNames[ i ], false );
-	SetParamDisplayName( firstLight + 9, "Global Color", false );
-	AddParam( ParamRange::Create( "Softness", 0.0f, { 0.0f, 1.0f } ) );
+	const char* lightNames[] = { "Key Angle", "Key Height", "Key Intensity", "Key Color", "", "", "", "Ambient", "Ambient Color", "", "", "",
+		                         "", "Point X", "Point Y", "Point Z", "Point Intensity", "Point Color" };
+	for( unsigned int i = 0; i < std::size( lightNames ); ++i )
+		if( *lightNames[ i ] )
+			SetParamDisplayName( firstLight + i, lightNames[ i ], false );
 	// Animation of the point light (LightAnimation), its cycle (Animation Rate) and how strong
 	// it is (Animation Amount).
 	std::vector< ParamOption::Option > animations, rates;
@@ -778,6 +754,10 @@ Stage3D::Stage3D()
 	AddParam( ParamRange::Create( "Distance", 2.5f, { 0.0f, 10.0f } ) );
 	// 0 is flat (orthographic), 1 a 90 degree field of view. Distance keeps the framing.
 	AddParam( ParamRange::Create( "Perspective", 0.5f, { 0.0f, 1.0f } ) );
+	// Darkens the slices with their distance to the camera, from none at the nearest point of the
+	// scene to Depth Fade at the farthest.
+	AddParam( ParamRange::Create( "DepthFade", 0.0f, { 0.0f, 1.0f } ) );
+	SetParamDisplayName( (unsigned int)params.size() - 1, "Depth Fade", false );
 	for( unsigned int i = firstCamera; i < params.size(); ++i )
 		SetParamGroup( i, "Camera" );
 
@@ -824,7 +804,6 @@ Stage3D::Stage3D()
 		TrackParam( firstPlacement + i );
 	TrackParam( movePresetIndex );
 	TrackParam( lightPresetIndex );
-	TrackParam( materialPresetIndex );
 }
 
 FFResult Stage3D::Init()
@@ -850,7 +829,6 @@ void Stage3D::Update()
 	UpdateModeVisibility();
 	ApplyMovePreset( selection.resynced );
 	ApplyLightPreset( selection.resynced );
-	ApplyMaterialPreset( selection.resynced );
 	if( !selection.changed )
 		return;
 	ReleaseScreens();
@@ -894,11 +872,10 @@ void Stage3D::UpdatePlacement( bool reload, bool resynced )
 void Stage3D::UpdateModeVisibility()
 {
 	int mode = (int)params[ modeIndex ]->GetValue();
-	for( unsigned int i = thresholdIndex; i < colorIndex; ++i )
+	for( unsigned int i = thresholdIndex; i < movePresetIndex + 10; ++i )
 		SetParamVisibility( i, mode == MODE_CHASE, true );
-	for( unsigned int i = colorIndex; i < colorIndex + 4; ++i )
-		SetParamVisibility( i, mode != MODE_TEXTURE, true );
-	for( unsigned int i = materialPresetIndex; i < materialIndex + 17; ++i )
+	// Emissive, Emissive Color, Bounce, Spread: the layer's glow, Texture mode only.
+	for( unsigned int i = materialIndex + 4; i < materialIndex + 11; ++i )
 		SetParamVisibility( i, mode == MODE_TEXTURE, true );
 }
 
@@ -917,6 +894,8 @@ void Stage3D::ApplyMovePreset( bool resynced )
 	SetAndShow( curveIndex, (float)movePreset.curve );
 	SetAndShow( curveIndex + 1, movePreset.elasticity );
 	SetAndShow( curveIndex + 2, movePreset.speed );
+	SetAndShow( movePresetIndex + 8, movePreset.scatter );
+	SetAndShow( movePresetIndex + 9, movePreset.invert ? 1.0f : 0.0f );
 	SetAndShow( movePresetIndex, 0.0f );
 }
 
@@ -927,35 +906,10 @@ void Stage3D::ApplyLightPreset( bool resynced )
 		return;
 	if( resynced )
 		return SetAndShow( lightPresetIndex, 0.0f );
-	for( unsigned int i = 0; i < 17; ++i )
+	for( unsigned int i = 0; i < std::size( LIGHT_PRESETS[ 0 ].values ); ++i )
 		SetAndShow( lightPresetIndex + 1 + i, LIGHT_PRESETS[ choice - 1 ].values[ i ] );
 	SetAndShow( lightPresetIndex, 0.0f );
 }
-
-void Stage3D::ApplyMaterialPreset( bool resynced )
-{
-	int choice = (int)params[ materialPresetIndex ]->GetValue();
-	if( choice < 1 || choice > (int)std::size( MATERIAL_PRESETS ) )
-		return;
-	if( resynced )
-		return SetAndShow( materialPresetIndex, 0.0f );
-	for( unsigned int i = 0; i < 17; ++i )
-		SetAndShow( materialIndex + i, MATERIAL_PRESETS[ choice - 1 ].values[ i ] );
-	SetAndShow( materialPresetIndex, 0.0f );
-}
-
-namespace
-{
-// A repeatable random value in [0, 1) for each n.
-float Hash( int n )
-{
-	unsigned int x = (unsigned int)n * 0x27d4eb2du;
-	x ^= x >> 15;
-	x *= 0x85ebca6bu;
-	x ^= x >> 13;
-	return ( x & 0xffffffu ) / 16777216.0f;
-}
-}//End anonymous namespace
 
 Stage3D::LightState Stage3D::AnimateLight()
 {
@@ -994,38 +948,6 @@ Stage3D::LightState Stage3D::AnimateLight()
 	case ANIMATION_STROBE:
 		light.intensity *= phase < 0.15f ? 1.0f : 1.0f - amount;
 		break;
-	case ANIMATION_FLICKER:
-	{
-		// 8 random levels per cycle, blended into each other.
-		double steps = cycles * 8.0;
-		int step     = (int)std::floor( steps );
-		float t      = (float)( steps - step );
-		light.intensity *= 1.0f - amount * ( Hash( step ) + ( Hash( step + 1 ) - Hash( step ) ) * t * t * ( 3.0f - 2.0f * t ) );
-		break;
-	}
-	case ANIMATION_COLOR_CYCLE:
-	{
-		float hue = light.hue + amount * ( 0.5f - 0.5f * std::cos( 2.0f * PI * phase ) );
-		light.hue = hue - std::floor( hue );
-		break;
-	}
-	case ANIMATION_POLICE:
-	{
-		bool red         = phase < 0.5f;
-		light.hue        = red ? 0.0f : 0.64f;
-		light.saturation = 1.0f;
-		light.x          = red ? std::abs( light.x ) : -std::abs( light.x );
-		float flash      = phase * 4.0f - std::floor( phase * 4.0f );// two flashes per colour
-		light.intensity *= flash < 0.5f ? 1.0f : 1.0f - amount;
-		break;
-	}
-	case ANIMATION_DISCO:
-	{
-		orbit( 2.0f * PI * phase );
-		float hue = light.hue + amount * std::floor( phase * 8.0f ) / 8.0f;
-		light.hue = hue - std::floor( hue );
-		break;
-	}
 	}
 	return light;
 }
@@ -1085,7 +1007,7 @@ FFResult Stage3D::Render( ProcessOpenGLStruct* inputTextures )
 	{
 		float smooth = GetParam( "Smooth" )->GetValue();
 		levels.Update( input, { GetParam( "Threshold" )->GetValue(), smooth, smooth, deltaTime, (int)params[ curveIndex ]->GetValue(),
-		                        GetParam( "CurveSpeed" )->GetValue(), GetParam( "Elasticity" )->GetValue() },
+		                        GetParam( "CurveSpeed" )->GetValue(), GetParam( "Elasticity" )->GetValue(), GetParam( "Reach" )->GetValue() },
 		               quad );
 	}
 
@@ -1147,6 +1069,15 @@ FFResult Stage3D::Render( ProcessOpenGLStruct* inputTextures )
 	             Rotate( 1, total( "TotalRotY" ) ) * Rotate( 0, total( "TotalRotX" ) ) * Rotate( 2, total( "TotalRotZ" ) ) *
 	             Scale( totalSize, totalSize, totalSize ) * Translate( -pivot.x, -pivot.y, -pivot.z );
 
+	// The nearest and farthest the scene's bounds are from the camera, for Depth Fade.
+	float nearest = 1e9f, farthest = -1e9f;
+	for( int corner = 0; corner < 8; ++corner )
+	{
+		float distance = -world.Transform( { corner & 1 ? high.x : low.x, corner & 2 ? high.y : low.y, corner & 4 ? high.z : low.z } ).z;
+		nearest        = std::min( nearest, distance );
+		farthest       = std::max( farthest, distance );
+	}
+
 	std::vector< Mat4 > modelViews;
 	for( const Mat4& model : models )
 		modelViews.push_back( world * model );
@@ -1167,23 +1098,21 @@ FFResult Stage3D::Render( ProcessOpenGLStruct* inputTextures )
 		          GetParam( name + "_brightness" )->GetValue(),
 		          rgb[ 0 ], rgb[ 1 ], rgb[ 2 ] );
 	};
-	float rgb[ 3 ], base[ 3 ], emission[ 3 ];
-	hueColor( "Color", rgb );
+	float base[ 3 ], emission[ 3 ];
 	hueColor( "BaseColor", base );
 	hueColor( "EmissiveColor", emission );
-	float globalColor[ 3 ], color2[ 3 ];
-	hueColor( "GlobalColor", globalColor );
+	float keyColor[ 3 ], ambientColor[ 3 ], color2[ 3 ];
+	hueColor( "KeyColor", keyColor );
+	hueColor( "AmbientColor", ambientColor );
 	hueColor( "Color2", color2 );
 	LightState lightState = AnimateLight();
 	float lightColor[ 3 ];
 	HSVtoRGB( lightState.hue, lightState.saturation, lightState.brightness, lightColor[ 0 ], lightColor[ 1 ], lightColor[ 2 ] );
 	FFGLTexCoords maxCoords = GetMaxGLTexCoords( input );
 
-	// Texture mode: the layer copied without its padding, and mipmapped, for its glow to spill
-	// and to be reflected.
-	float bounce     = GetParam( "Bounce" )->GetValue();
-	float reflection = GetParam( "Reflection" )->GetValue();
-	bool spilled     = mode == MODE_TEXTURE && ( bounce > 0.0f || reflection > 0.0f );
+	// Texture mode: the layer copied without its padding, and mipmapped, for its glow to spill.
+	float bounce = GetParam( "Bounce" )->GetValue();
+	bool spilled = mode == MODE_TEXTURE && bounce > 0.0f;
 	if( spilled )
 	{
 		if( spill.GetWidth() != input.Width || spill.GetHeight() != input.Height )
@@ -1229,33 +1158,37 @@ FFResult Stage3D::Render( ProcessOpenGLStruct* inputTextures )
 		screenShader.Set( "levels", 1 );
 		screenShader.Set( "spill", 2 );
 		screenShader.Set( "mode", mode );
-		screenShader.Set( "color", rgb[ 0 ], rgb[ 1 ], rgb[ 2 ], GetParam( "Color_alpha" )->GetValue() );
 		screenShader.Set( "backdrop", GetParam( "Backdrop" )->GetValue() );
 		Vec3 light = view.Transform( { lightState.x, lightState.y, lightState.z } );
 		screenShader.Set( "lightPosition", light.x, light.y, light.z );
 		screenShader.Set( "lightIntensity", lightState.intensity );
 		screenShader.Set( "lightColor", lightColor[ 0 ], lightColor[ 1 ], lightColor[ 2 ] );
-		float global = GetParam( "GlobalColor_alpha" )->GetValue();
-		screenShader.Set( "globalColor", globalColor[ 0 ] * global, globalColor[ 1 ] * global, globalColor[ 2 ] * global );
+		// Key Angle turns from the front (+z) towards the right (+x).
+		float keyAngle = GetParam( "KeyAngle" )->GetValue() * PI / 180.0f, keyHeight = GetParam( "KeyHeight" )->GetValue() * PI / 180.0f;
+		screenShader.Set( "keyDirection", std::cos( keyHeight ) * std::sin( keyAngle ), std::sin( keyHeight ), std::cos( keyHeight ) * std::cos( keyAngle ) );
+		float key = GetParam( "KeyIntensity" )->GetValue() * GetParam( "KeyColor_alpha" )->GetValue();
+		screenShader.Set( "keyColor", keyColor[ 0 ] * key, keyColor[ 1 ] * key, keyColor[ 2 ] * key );
+		float ambient = GetParam( "Ambient" )->GetValue() * GetParam( "AmbientColor_alpha" )->GetValue();
+		screenShader.Set( "ambientColor", ambientColor[ 0 ] * ambient, ambientColor[ 1 ] * ambient, ambientColor[ 2 ] * ambient );
 		screenShader.Set( "softness", GetParam( "Softness" )->GetValue() );
-		screenShader.Set( "globalIllumination", GetParam( "GlobalIllumination" )->GetValue() > 0.5f ? 1 : 0 );
-		// Emissive Color's alpha scales the glow, like Emissive.
-		float emissive = GetParam( "Emissive" )->GetValue() * GetParam( "EmissiveColor_alpha" )->GetValue();
+		// The view's rotation transposed, column by column: the camera's right, up and back.
+		const float viewToWorld[] = { view.m[ 0 ], view.m[ 4 ], view.m[ 8 ], view.m[ 1 ], view.m[ 5 ], view.m[ 9 ], view.m[ 2 ], view.m[ 6 ], view.m[ 10 ] };
+		glUniformMatrix3fv( screenShader.FindUniform( "viewToWorld" ), 1, GL_FALSE, viewToWorld );
+		screenShader.Set( "depthFade", GetParam( "DepthFade" )->GetValue() );
+		screenShader.Set( "depthRange", nearest, farthest );
+		// Emissive Color's alpha scales the glow, like Emissive. The mask modes have none.
+		float emissive = mode == MODE_TEXTURE ? GetParam( "Emissive" )->GetValue() * GetParam( "EmissiveColor_alpha" )->GetValue() : 0.0f;
 		screenShader.Set( "baseColor", base[ 0 ], base[ 1 ], base[ 2 ], GetParam( "BaseColor_alpha" )->GetValue() );
 		screenShader.Set( "emissive", emission[ 0 ] * emissive, emission[ 1 ] * emissive, emission[ 2 ] * emissive );
 		screenShader.Set( "bounce", spilled ? bounce : 0.0f );
 		screenShader.Set( "spread", GetParam( "Spread" )->GetValue() );
-		screenShader.Set( "specular", GetParam( "Specular" )->GetValue() );
-		screenShader.Set( "glossiness", GetParam( "Glossiness" )->GetValue() );
-		screenShader.Set( "fresnel", GetParam( "Fresnel" )->GetValue() );
-		screenShader.Set( "metallic", GetParam( "Metallic" )->GetValue() );
-		screenShader.Set( "reflection", spilled ? reflection : 0.0f );
-		screenShader.Set( "iridescence", GetParam( "Iridescence" )->GetValue() );
 		screenShader.Set( "extrude", extrude );
 		screenShader.Set( "maxUV", maxCoords.s, maxCoords.t );
 		screenShader.Set( "move", GetParam( "MoveX" )->GetValue(), GetParam( "MoveY" )->GetValue(), GetParam( "MoveZ" )->GetValue() );
 		screenShader.Set( "turn", GetParam( "TurnX" )->GetValue(), GetParam( "TurnY" )->GetValue(), GetParam( "TurnZ" )->GetValue() );
 		screenShader.Set( "scale", GetParam( "Scale" )->GetValue() );
+		screenShader.Set( "scatter", GetParam( "Scatter" )->GetValue() );
+		screenShader.Set( "invertMove", GetParam( "Invert" )->GetValue() );
 		int gradient  = (int)GetParam( "Gradient" )->GetValue();
 		int variation = (int)GetParam( "Variation" )->GetValue();
 		screenShader.Set( "color2", color2[ 0 ], color2[ 1 ], color2[ 2 ], GetParam( "Color2_alpha" )->GetValue() );
@@ -1270,7 +1203,7 @@ FFResult Stage3D::Render( ProcessOpenGLStruct* inputTextures )
 			glUniformMatrix4fv( modelView, 1, GL_FALSE, modelViews[ i ].m );
 			screenShader.Set( "aspect", preset.screens[ draws[ i ].screen ].aspect );
 		};
-		float opacity = GetParam( mode == MODE_TEXTURE ? "BaseColor_alpha" : "Color_alpha" )->GetValue();
+		float opacity = GetParam( "BaseColor_alpha" )->GetValue();
 		if( gradient != 0 || variation != 0 )
 			opacity = std::min( opacity, GetParam( "Color2_alpha" )->GetValue() );
 		if( opacity >= 1.0f )
@@ -1351,6 +1284,8 @@ FFResult Stage3D::Render( ProcessOpenGLStruct* inputTextures )
 			edgeShader.Set( "move", GetParam( "MoveX" )->GetValue(), GetParam( "MoveY" )->GetValue(), GetParam( "MoveZ" )->GetValue() );
 			edgeShader.Set( "turn", GetParam( "TurnX" )->GetValue(), GetParam( "TurnY" )->GetValue(), GetParam( "TurnZ" )->GetValue() );
 			edgeShader.Set( "scale", GetParam( "Scale" )->GetValue() );
+			edgeShader.Set( "scatter", GetParam( "Scatter" )->GetValue() );
+			edgeShader.Set( "invertMove", GetParam( "Invert" )->GetValue() );
 			edgeShader.Set( "viewport", (float)width, (float)height );
 			edgeShader.Set( "width", edgeWidth * ( 1.0f + 4.0f * glow ) + 1.0f );// a pixel more for smooth sides
 			edgeShader.Set( "core", edgeWidth );

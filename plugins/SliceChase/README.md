@@ -16,6 +16,7 @@ Un plugin FFGL n'a pas accès aux slices de Resolume. On lui donne donc le prese
 |---|---|---|---|---|
 | Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Sans fichier, la sortie est transparente |
 | Threshold | Range | 0 – 1 | 0.5 | Une slice s'allume quand la luminance moyenne du mask (× alpha) sur sa surface dépasse ce seuil |
+| Reach | Range | 0 – 0.5 | 0 | Épaisseur de la zone qui allume les slices : chaque point de la slice prend le plus lumineux du mask à cette distance autour de lui (en hauteurs du mask). Une forme fine, un anneau par exemple, allume alors les slices qu'elle frôle. 0 : seulement ce qui est sous la slice |
 | Fade In | Range | 0 – 10 s | 0 | Durée pour passer d'éteinte à allumée |
 | Fade Out | Range | 0 – 10 s | 0 | Durée pour passer d'allumée à éteinte |
 | Color | Couleur | | blanc | Couleur des slices allumées ; le reste est transparent |
@@ -59,6 +60,9 @@ Les coordonnées sont normalisées par la taille de composition enregistrée dan
 - macOS 10.15 ou plus récent, Intel et Apple Silicon (binaire universel)
 
 ## Notes de version
+
+### 1.4 — 2026-12-13
+- Reach : élargit la zone du mask qui allume les slices, pour qu'une forme fine (un anneau…) touche plus de slices.
 
 ### 1.3 — 2026-12-08
 - Sélection plus fiable : quand Resolume renvoie d'un coup des valeurs qu'il gardait (en revenant sur le layer), les écrans et familles cochés ne changent plus tout seuls.

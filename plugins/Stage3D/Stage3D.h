@@ -49,7 +49,6 @@ private:
 	void UpdateModeVisibility();
 	void ApplyMovePreset( bool resynced );
 	void ApplyLightPreset( bool resynced );
-	void ApplyMaterialPreset( bool resynced );
 	// The point light this frame: its parameters, with its animation applied.
 	struct LightState
 	{
@@ -68,10 +67,8 @@ private:
 	unsigned int thresholdIndex  = 0;
 	unsigned int curveIndex      = 0;// Curve, Elasticity, Speed
 	unsigned int movePresetIndex = 0;// followed by Move X, Y, Z, Rotate X, Y, Z, Scale
-	unsigned int colorIndex      = 0;
 	unsigned int lightPresetIndex = 0;// followed by the Light parameters, in LIGHT_PRESETS' order
-	unsigned int materialPresetIndex = 0;// just before materialIndex
-	unsigned int materialIndex   = 0;// Base Color (4), Emissive, Emissive Color (4), Bounce, Spread, Specular, Glossiness, Fresnel, Metallic, Reflection, Iridescence
+	unsigned int materialIndex   = 0;// Base Color (4), Emissive, Emissive Color (4), Bounce, Spread
 	unsigned int editScreenIndex = 0;
 	unsigned int firstPlacement  = 0;// X, Y, Z, Rot X, Rot Y, Rot Z, Size
 	unsigned int placementsIndex = 0;

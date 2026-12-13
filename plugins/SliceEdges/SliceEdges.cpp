@@ -21,6 +21,13 @@ enum Trace
 	TRACE_COMET
 };
 
+enum Texture
+{
+	TEXTURE_OFF,
+	TEXTURE_BRUSH,
+	TEXTURE_ELECTRIC
+};
+
 // 0 to 1, fixed for a given n.
 float Hash( unsigned int n )
 {
@@ -79,11 +86,53 @@ uniform float softness;
 uniform vec4 color;
 uniform int trace;// 0 off, 1 fill, 2 comet
 uniform float traceLength;
+uniform int textureMode;// 0 off, 1 brush, 2 electric
+uniform float roughness;
+uniform float grain;    // length of a texture cell along the outline, in pixels
+uniform float textureStep;// a whole number, new each time the texture changes
 in vec2 pixel;
 flat in int firstEdge;
 flat in int edgeCount;
 flat in float phase;
 out vec4 fragColor;
+
+float hash( vec2 p )
+{
+	return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+}
+
+// Value noise, repeating every `period` along x so that it closes around the ring.
+float noise( vec2 p, float period )
+{
+	vec2 i  = floor( p );
+	vec2 f  = fract( p );
+	vec2 u  = f * f * ( 3.0 - 2.0 * f );
+	float a = mod( i.x, period );
+	float b = mod( i.x + 1.0, period );
+	return mix( mix( hash( vec2( a, i.y ) ), hash( vec2( b, i.y ) ), u.x ),
+	            mix( hash( vec2( a, i.y + 1.0 ) ), hash( vec2( b, i.y + 1.0 ) ), u.x ), u.y );
+}
+
+// Five octaves, about 0 -> 1, centred on 0.5.
+float fbm( vec2 p, float period )
+{
+	float v = 0.0;
+	float w = 0.5;
+	for( int o = 0; o < 5; ++o )
+	{
+		v += w * noise( p, period );
+		p = p * 2.0 + vec2( 0.0, 17.3 );
+		period *= 2.0;
+		w *= 0.5;
+	}
+	return v / 0.97;
+}
+
+// A band of half width hw at distance dist from its middle line, antialiased.
+float band( float dist, float hw, float ramp )
+{
+	return smoothstep( hw + ramp * 0.5, hw - ramp * 0.5, dist ) * clamp( hw * 2.0, 0.0, 1.0 );
+}
 
 void main()
 {
@@ -116,8 +165,34 @@ void main()
 
 	// At least one pixel of ramp, for antialiasing; a zero width draws nothing.
 	float ramp     = max( softness, 1.0 );
-	float coverage = smoothstep( halfWidth + ramp * 0.5, halfWidth - ramp * 0.5, abs( d - overscan ) );
-	coverage *= clamp( halfWidth * 2.0, 0.0, 1.0 );
+	float across   = d - overscan;// across the outline, in pixels
+	float coverage = 0.0;
+	// Texture cells around the ring: a whole number of them, so the texture closes on itself.
+	float cells = max( floor( perimeter / grain + 0.5 ), 1.0 );
+	float x     = along * cells;
+	float t     = mod( textureStep, 997.0 ) * 7.13;
+	if( textureMode == 1 )// Brush: pressure changing the width, ragged edges, bristle streaks with dry gaps.
+	{
+		float press  = fbm( vec2( x, 11.0 + t ), cells );
+		float hw     = halfWidth * ( 1.0 + roughness * ( press - 0.5 ) * 1.4 );
+		float y      = across / max( hw, 0.5 );// -1 -> 1 across the stroke
+		float ragged = ( fbm( vec2( x * 4.0, y * 2.0 + 31.0 + t ), cells * 4.0 ) - 0.5 ) * roughness * hw * 0.8;
+		float hairs  = noise( vec2( x * 3.0, ( y * 0.5 + 0.5 ) * 14.0 + 53.0 + t ), cells * 3.0 );
+		float dry    = smoothstep( 0.15, 0.55, hairs + 0.35 * ( press - 0.5 ) );
+		coverage     = band( abs( across ) + ragged, hw, ramp ) * mix( 1.0, dry, roughness ) * mix( 1.0, 0.75 + 0.25 * hairs, roughness );
+	}
+	else if( textureMode == 2 )// Electric: a jagged arc swinging around the outline, a fainter second one, and a glow.
+	{
+		float amplitude = roughness * grain * 0.6;
+		float arc       = abs( across - ( fbm( vec2( x, t ), cells ) - 0.5 ) * 2.0 * amplitude );
+		float second    = abs( across - ( fbm( vec2( x * 2.0, t + 61.0 ), cells * 2.0 ) - 0.5 ) * 2.0 * amplitude * 0.7 );
+		float glow      = halfWidth * 3.0 + 3.0;
+		coverage        = max( band( arc, halfWidth, ramp ), 0.5 * band( second, halfWidth * 0.6, ramp ) );
+		coverage        = max( coverage, 0.45 * exp( -arc / glow ) * clamp( halfWidth * 2.0, 0.0, 1.0 ) );
+		coverage *= 0.7 + 0.3 * hash( vec2( textureStep, 3.7 ) );// flicker
+	}
+	else
+		coverage = band( abs( across ), halfWidth, ramp );
 
 	// Fill: the outline is drawn up to phase. Comet: a stroke whose head is at phase, its tail
 	// fading over traceLength of the ring behind it.
@@ -158,6 +233,10 @@ SliceEdges::SliceEdges()
 	SetParamDisplayName( (unsigned int)params.size() - 1, "Trace Beats", false );
 	AddParam( ParamRange::Create( "Length", 0.25f, { 0.0f, 1.0f } ) );
 	AddParam( ParamRange::Create( "Spread", 0.0f, { 0.0f, 1.0f } ) );
+	AddParam( ParamOption::Create( "Texture", { { "Off", (float)TEXTURE_OFF }, { "Brush", (float)TEXTURE_BRUSH }, { "Electric", (float)TEXTURE_ELECTRIC } } ) );
+	AddParam( ParamRange::Create( "Roughness", 0.5f, { 0.0f, 1.0f } ) );
+	AddParam( ParamRange::Create( "Grain", 40.0f, { 4.0f, 400.0f } ) );
+	AddParam( ParamRange::Create( "Speed", 0.5f, { 0.0f, 1.0f } ) );
 	AddSelectionParams();
 }
 
@@ -266,6 +345,14 @@ FFResult SliceEdges::Render( ProcessOpenGLStruct* )
 	float softness  = GetParam( "Softness" )->GetValue();
 	float opacity   = 1.0f - GetParam( "PulseFade" )->GetValue() * ( 1.0f - envelope );
 
+	// The texture changes up to 30 times a second; Speed 0 holds it still.
+	int texture     = (int)GetParam( "Texture" )->GetValue();
+	float roughness = GetParam( "Roughness" )->GetValue();
+	float grain     = GetParam( "Grain" )->GetValue();
+	textureTime += deltaTime * 30.0 * GetParam( "Speed" )->GetValue();
+	// How far the texture can reach past the band: the brush's wider strokes, the arc and its glow (6 times its falloff).
+	float reach = texture == TEXTURE_BRUSH ? halfWidth * roughness * 1.2f : texture == TEXTURE_ELECTRIC ? roughness * grain * 0.6f + halfWidth * 18.0f + 18.0f : 0.0f;
+
 	float hue = GetParam( "Color" )->GetValue();
 	float rgb[ 3 ];
 	HSVtoRGB( hue == 1.0f ? 0.0f : hue,
@@ -278,7 +365,7 @@ FFResult SliceEdges::Render( ProcessOpenGLStruct* )
 	Scoped2DTextureBinding edgesBinding( edgesTexture );
 	edgeShader.Set( "edges", 0 );
 	edgeShader.Set( "resolution", (float)currentViewport.width, (float)currentViewport.height );
-	edgeShader.Set( "margin", std::abs( overscan ) + halfWidth + softness + 1.0f );
+	edgeShader.Set( "margin", std::abs( overscan ) + halfWidth + softness + reach + 1.0f );
 	edgeShader.Set( "halfWidth", halfWidth );
 	edgeShader.Set( "overscan", overscan );
 	edgeShader.Set( "softness", softness );
@@ -287,6 +374,10 @@ FFResult SliceEdges::Render( ProcessOpenGLStruct* )
 	edgeShader.Set( "cycle", (float)( cycles - std::floor( cycles ) ) );
 	edgeShader.Set( "traceLength", GetParam( "Length" )->GetValue() );
 	edgeShader.Set( "spread", GetParam( "Spread" )->GetValue() );
+	edgeShader.Set( "textureMode", texture );
+	edgeShader.Set( "roughness", roughness );
+	edgeShader.Set( "grain", grain );
+	edgeShader.Set( "textureStep", (float)std::floor( textureTime ) );
 
 	// Slices that touch, or the same slice on several screens, overlap: keep the brightest
 	// instead of adding them up, so shared borders are not drawn twice as strong.

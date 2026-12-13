@@ -27,12 +27,23 @@ Comme SliceChase, l'effet lit le preset Advanced Output exporté en XML (`Docume
 | Trace Beats | Liste | 1/4 – 16 | 4 | Durée d'un tour, en beats du tempo de Resolume |
 | Length | Range | 0 – 1 | 0.25 | Comet : longueur de la traînée, en fraction du périmètre |
 | Spread | Range | 0 – 1 | 0 | À 0, toutes les slices tournent ensemble ; à 1, chaque slice part d'un point différent de son tour (fixe pour une slice donnée) |
+| Texture | Liste | Off / Brush / Electric | Off | Texture du tracé, voir ci-dessous |
+| Roughness | Range | 0 – 1 | 0.5 | Force de la texture : bords effilochés et manques de peinture (Brush), amplitude des zigzags (Electric) |
+| Grain | Range | 4 – 400 px | 40 | Taille d'un motif de la texture le long du contour, en pixels du layer |
+| Speed | Range | 0 – 1 | 0.5 | Vitesse à laquelle la texture change, jusqu'à 30 fois par seconde. À 0, elle reste figée |
 | Screens | Cases à cocher | | toutes cochées | Une case par écran du preset chargé (32 au maximum) |
 | Slices › Screen | Liste | | premier écran | Écran dont les cases ci-dessous montrent les familles |
 | Slices › Search | Texte | | vide | Recherche : seules les familles dont le nom contient ce texte (sans tenir compte des majuscules) ont une case. Vide, toutes s'affichent. Une famille masquée par la recherche garde son état coché ou décoché |
 | Slices | Cases à cocher | | toutes cochées | Une case par famille de slices de l'écran choisi dans Screen (64 au maximum) |
 
 Avec Pulse Width et Pulse Fade à 0, le contour est fixe.
+
+### Texture
+
+- **Brush** : un coup de pinceau. La largeur varie comme sous la pression du pinceau, les bords sont effilochés, et des traces de poils laissent des manques de peinture le long du trait.
+- **Electric** : un arc électrique. Le trait zigzague autour du contour, doublé d'un second arc plus fin, avec un halo et un léger scintillement.
+
+La texture fait le tour de chaque contour sans raccord. Le pulse, Trace et Softness s'appliquent par-dessus.
 
 ### Trace
 
@@ -58,6 +69,9 @@ Le coût dépend du nombre de points des contours : une slice découpée par un 
 - macOS 10.15 ou plus récent, Intel et Apple Silicon (binaire universel)
 
 ## Notes de version
+
+### 1.3 — 2026-12-13
+- Texture du tracé : Brush (coup de pinceau) ou Electric (arc électrique), avec Roughness, Grain et Speed.
 
 ### 1.2 — 2026-12-08
 - Sélection plus fiable : quand Resolume renvoie d'un coup des valeurs qu'il gardait (en revenant sur le layer), les écrans et familles cochés ne changent plus tout seuls.

@@ -31,7 +31,13 @@ uniform float deltaTime;
 uniform int curve;// ChaseLevels::Curve
 uniform float speed;
 uniform float elasticity;
+uniform vec2 reach;// in uv, x and y: the same distance on the input
 out vec4 fragColor;
+
+float Luminance( vec2 uv )
+{
+	return dot( texture( inputTexture, clamp( uv, 0.0, 1.0 ) * maxUV ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+}
 
 void main()
 {
@@ -41,7 +47,17 @@ void main()
 	for( int i = 0; i < count; ++i )
 	{
 		vec2 uv = texelFetch( samples, ivec2( i, slice ), 0 ).xy;
-		sum += dot( texture( inputTexture, uv * maxUV ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+		float brightest = Luminance( uv );
+		// Three rings of 8 points, each turned by half a step from the last, so that a thin line
+		// does not pass between them.
+		if( reach.y > 0.0 )
+			for( int ring = 1; ring <= 3; ++ring )
+				for( int k = 0; k < 8; ++k )
+				{
+					float angle = ( float( k ) + 0.5 * float( ring ) ) * 0.78539816;
+					brightest   = max( brightest, Luminance( uv + vec2( cos( angle ), sin( angle ) ) * reach * float( ring ) / 3.0 ) );
+				}
+		sum += brightest;
 	}
 	float target   = sum / float( count ) > threshold ? 1.0 : 0.0;
 	vec4 previous  = texelFetch( previousLevels, ivec2( 0, slice ), 0 );
@@ -163,6 +179,7 @@ void ChaseLevels::Update( const FFGLTextureStruct& input, const Settings& settin
 	shader.Set( "curve", settings.curve );
 	shader.Set( "speed", settings.speed );
 	shader.Set( "elasticity", settings.elasticity );
+	shader.Set( "reach", input.Height > 0 ? settings.reach * input.Height / input.Width : 0.0f, settings.reach );
 	quad.Draw();
 
 	for( GLuint unit = 3; unit-- > 0; )
