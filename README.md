@@ -10,6 +10,7 @@ Plugins [FFGL](https://github.com/resolume/ffgl) (effets, sources, mixers) pour 
 | [Tahua SliceEdges](plugins/SliceEdges/README.md) | Effet | `TE04` | Contours des slices de l'Advanced Output, avec pulse sur le beat |
 | [Tahua SliceGlyph](plugins/SliceGlyph/README.md) | Effet | `TE06` | Symboles procéduraux animés dans chaque slice de l'Advanced Output : runes, circuits imprimés, sceaux... |
 | [Tahua SliceWaves](plugins/SliceWaves/README.md) | Effet | `TE07` | Formes de Waves dans chaque slice de l'Advanced Output, décalées en Random, Order ou de proche en proche |
+| [Tahua SliceFill](plugins/SliceFill/README.md) | Effet | `TE08` | Encre ou liquide qui se répand depuis un point et remplit les slices de l'Advanced Output ou leur contour, chacune ou d'un bloc |
 | [Tahua Waves](plugins/Waves/README.md) | Source | `TS01` | Masques de vagues animés : anneaux, contours de bruit, pulses calés sur le beat |
 
 ## Structure
