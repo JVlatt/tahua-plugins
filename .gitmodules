@@ -10,3 +10,9 @@
 [submodule "external/clipper2"]
 	path = external/clipper2
 	url = https://github.com/AngusJohnson/Clipper2.git
+[submodule "external/imgui"]
+	path = external/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "external/implot"]
+	path = external/implot
+	url = https://github.com/epezent/implot.git

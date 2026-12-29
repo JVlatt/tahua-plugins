@@ -8,6 +8,7 @@ Plugins [FFGL](https://github.com/resolume/ffgl) (effets, sources, mixers) pour 
 | [Tahua SliceChase](plugins/SliceChase/README.md) | Effet | `TE02` | Allume les slices de l'Advanced Output là où la source du layer est lumineuse |
 | [Tahua Stage3D](plugins/Stage3D/README.md) | Effet | `TE03` | Vue 3D en perspective des écrans de l'Advanced Output, texturés par le layer |
 | [Tahua SliceEdges](plugins/SliceEdges/README.md) | Effet | `TE04` | Contours des slices de l'Advanced Output, avec pulse sur le beat |
+| [Tahua AudioLink](plugins/AudioLink/README.md) | Effet | `TE05` | Analyse audio (kick, BPM, breakdown / drop) qui pilote Resolume en OSC, avec une fenêtre d'édition externe |
 | [Tahua SliceGlyph](plugins/SliceGlyph/README.md) | Effet | `TE06` | Symboles procéduraux animés dans chaque slice de l'Advanced Output : runes, circuits imprimés, sceaux... |
 | [Tahua SliceWaves](plugins/SliceWaves/README.md) | Effet | `TE07` | Formes de Waves dans chaque slice de l'Advanced Output, décalées en Random, Order ou de proche en proche |
 | [Tahua SliceFill](plugins/SliceFill/README.md) | Effet | `TE08` | Encre ou liquide qui se répand depuis un point et remplit les slices de l'Advanced Output ou leur contour, chacune ou d'un bloc |
@@ -21,11 +22,13 @@ templates/             gabarits effect / source / mixer + README de plugin
 scripts/new_plugin.cmake   crée un plugin depuis un gabarit
 cmake/                 build du SDK FFGL et fonction tahua_add_plugin()
 common/include/        en-tête partagé par les plugins
-common/slices/         lecture des presets Advanced Output, cases écrans / familles, chase (SliceChase, SliceEdges, Stage3D)
+common/slices/         lecture des presets Advanced Output, presets de sélection de Tahua Launcher, chase (SliceChase, SliceEdges, Stage3D)
 external/ffgl/         SDK FFGL officiel (submodule)
-external/pugixml/      lecteur XML (submodule, utilisé par common/slices)
+external/pugixml/      lecteur XML (submodule, utilisé par common/slices et AudioLink)
 external/earcut/       triangulation de polygones (submodule, utilisé par common/slices)
 external/clipper2/     découpage de polygones (submodule, utilisé par common/slices)
+external/imgui/        Dear ImGui (submodule, fenêtre d'AudioLink)
+external/implot/       courbes pour Dear ImGui (submodule, fenêtre d'AudioLink)
 ```
 
 Le build est entièrement en **CMake**. Le CMake racine ajoute tout seul chaque `plugins/*/` : on n'a jamais besoin de le modifier.
@@ -79,7 +82,7 @@ Pour copier ailleurs : `cmake --preset windows -DTAHUA_EXTRA_EFFECTS_DIR=<dossie
 À savoir :
 - **Resolume ne charge les plugins qu'au démarrage, et verrouille ceux qui sont chargés.** Il faut quitter Arena avant de recompiler, sinon la copie échoue avec un message explicite.
 - Les binaires compilés sont aussi dans `build/<preset>/bin/<Config>/`.
-- Windows : runtime MSVC statique (`/MT`). La `.dll` ne dépend que de `OPENGL32` et `KERNEL32`, donc rien à installer chez l'utilisateur.
+- Windows : runtime MSVC statique (`/MT`). La `.dll` ne dépend que de DLL de Windows, donc rien à installer chez l'utilisateur.
 - macOS : `.bundle` universel (arm64 + x86_64), cible macOS 10.15, signature ad hoc.
 
 Dans VS Code, `Ctrl+Shift+B` lance le build Debug avec installation.
@@ -176,4 +179,4 @@ Il faut un compte Apple Developer payant. Cette étape n'a pas encore été test
 
 ## Licence
 
-[MIT](LICENSE). Le SDK FFGL (`external/ffgl`) est sous licence BSD-3-Clause, pugixml (`external/pugixml`) sous MIT, earcut (`external/earcut`) sous ISC et Clipper2 (`external/clipper2`) sous Boost Software License 1.0.
+[MIT](LICENSE). Le SDK FFGL (`external/ffgl`) est sous licence BSD-3-Clause, pugixml (`external/pugixml`) sous MIT, Dear ImGui (`external/imgui`) et ImPlot (`external/implot`) sous MIT, earcut (`external/earcut`) sous ISC et Clipper2 (`external/clipper2`) sous Boost Software License 1.0.
