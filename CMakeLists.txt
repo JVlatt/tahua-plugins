@@ -23,8 +23,11 @@ include(TahuaPlugin)
 file(GLOB _plugin_dirs CONFIGURE_DEPENDS LIST_DIRECTORIES true "${CMAKE_CURRENT_SOURCE_DIR}/plugins/*")
 # Manifest fragments are rewritten by tahua_add_plugin(): drop those of removed plugins.
 file(REMOVE_RECURSE "${CMAKE_BINARY_DIR}/manifest")
+# Plugins that are not ready to be released are left out by the CI presets.
+set(TAHUA_SKIP_PLUGINS "" CACHE STRING "Folders of plugins/ that are not built")
 foreach(_dir IN LISTS _plugin_dirs)
-    if(EXISTS "${_dir}/CMakeLists.txt")
+    get_filename_component(_name "${_dir}" NAME)
+    if(EXISTS "${_dir}/CMakeLists.txt" AND NOT _name IN_LIST TAHUA_SKIP_PLUGINS)
         add_subdirectory("${_dir}")
     endif()
 endforeach()

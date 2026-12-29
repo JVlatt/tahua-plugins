@@ -19,7 +19,7 @@
       "name": "windows-ci",
       "displayName": "Windows x64 (MSVC) - CI, no install",
       "inherits": "windows",
-      "cacheVariables": { "TAHUA_INSTALL_AFTER_BUILD": "OFF" }
+      "cacheVariables": { "TAHUA_INSTALL_AFTER_BUILD": "OFF", "TAHUA_SKIP_PLUGINS": "AudioLink" }
     },
     {
       "name": "macos",
@@ -44,7 +44,7 @@
       "name": "macos-ci",
       "displayName": "macOS universal Release - CI, no install",
       "inherits": "macos",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "TAHUA_INSTALL_AFTER_BUILD": "OFF" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "TAHUA_INSTALL_AFTER_BUILD": "OFF", "TAHUA_SKIP_PLUGINS": "AudioLink" }
     }
   ],
   "buildPresets": [

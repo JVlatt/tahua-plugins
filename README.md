@@ -8,7 +8,7 @@ Plugins [FFGL](https://github.com/resolume/ffgl) (effets, sources, mixers) pour 
 | [Tahua SliceChase](plugins/SliceChase/README.md) | Effet | `TE02` | Allume les slices de l'Advanced Output là où la source du layer est lumineuse |
 | [Tahua Stage3D](plugins/Stage3D/README.md) | Effet | `TE03` | Vue 3D en perspective des écrans de l'Advanced Output, texturés par le layer |
 | [Tahua SliceEdges](plugins/SliceEdges/README.md) | Effet | `TE04` | Contours des slices de l'Advanced Output, avec pulse sur le beat |
-| [Tahua AudioLink](plugins/AudioLink/README.md) | Effet | `TE05` | Analyse audio (kick, BPM, breakdown / drop) qui pilote Resolume en OSC, avec une fenêtre d'édition externe |
+| [Tahua AudioLink](plugins/AudioLink/README.md) | Effet | `TE05` | Analyse audio (kick, BPM, breakdown / drop) qui pilote Resolume en OSC, avec une fenêtre d'édition externe. En cours : pas dans les releases |
 | [Tahua SliceGlyph](plugins/SliceGlyph/README.md) | Effet | `TE06` | Symboles procéduraux animés dans chaque slice de l'Advanced Output : runes, circuits imprimés, sceaux... |
 | [Tahua SliceWaves](plugins/SliceWaves/README.md) | Effet | `TE07` | Formes de Waves dans chaque slice de l'Advanced Output, décalées en Random, Order ou de proche en proche |
 | [Tahua SliceFill](plugins/SliceFill/README.md) | Effet | `TE08` | Encre ou liquide qui se répand depuis un point et remplit les slices de l'Advanced Output ou leur contour, chacune ou d'un bloc |
@@ -137,7 +137,7 @@ xattr -dr com.apple.quarantine ~/Documents/"Resolume Arena"/"Extra Effects"/Tahu
 
 Le workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) se déclenche sur chaque push vers `main`, sur chaque PR, ou manuellement.
 
-- Il compile tous les plugins en Release sur `windows-latest` et `macos-latest`.
+- Il compile les plugins en Release sur `windows-latest` et `macos-latest`, sauf ceux de `TAHUA_SKIP_PLUGINS` (presets `windows-ci` et `macos-ci`) : AudioLink pour le moment.
 - Il vérifie les binaires :
   - Windows : pas de dépendance au runtime MSVC, export de `plugMain` ;
   - macOS : binaire universel, export de `plugMain`, signature valide.
