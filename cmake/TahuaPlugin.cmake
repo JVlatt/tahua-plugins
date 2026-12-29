@@ -147,18 +147,19 @@ endfunction()
 # tahua_add_slices(<Name>)
 #
 # Adds common/slices to a plugin: reading Advanced Output presets (pugixml), clipping their
-# masks (Clipper2), triangulating them (earcut), the screen / slice family checkboxes
-# (SliceEffect) and the threshold and fade levels of each slice (ChaseLevels).
+# masks (Clipper2), triangulating them (earcut), the selection presets made in Tahua Launcher
+# (SliceSelection), the parameters that pick them (SliceEffect) and the threshold and fade levels of each slice (ChaseLevels).
 function(tahua_add_slices name)
     set(_slices "${_tahua_root}/common/slices")
     set(_external "${_tahua_root}/external")
     set(_clipper "${_external}/clipper2/CPP/Clipper2Lib")
     target_sources(${name} PRIVATE
         "${_slices}/SliceLoader.h" "${_slices}/SliceLoader.cpp"
+        "${_slices}/SliceSelection.h" "${_slices}/SliceSelection.cpp"
         "${_slices}/SliceEffect.h" "${_slices}/SliceEffect.cpp"
         "${_slices}/ChaseLevels.h" "${_slices}/ChaseLevels.cpp"
         "${_external}/pugixml/src/pugixml.cpp"
-        "${_clipper}/src/clipper.engine.cpp")
+        "${_clipper}/src/clipper.engine.cpp" "${_clipper}/src/clipper.offset.cpp")
     target_include_directories(${name} PRIVATE
         "${_slices}"
         "${_external}/pugixml/src"

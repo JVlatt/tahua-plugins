@@ -2,7 +2,7 @@
 
 Vue 3D en perspective de l'Advanced Output : chaque écran devient un plan placé dans l'espace, et ses slices y sont dessinées à leur position de sortie, avec la source du layer projetée dessus via leur Input Map. Une caméra en orbite autour de l'origine de la scène regarde l'ensemble, et les slices peuvent être extrudées en volume.
 
-Comme [SliceChase](../SliceChase/README.md), l'effet lit le preset Advanced Output exporté en XML (`Documents/Resolume Arena/Presets/Advanced Output/*.xml`), et les écrans et familles de slices affichés se choisissent avec les mêmes cases à cocher.
+Comme [SliceChase](../SliceChase/README.md), l'effet lit le preset Advanced Output exporté en XML (`Documents/Resolume Arena/Presets/Advanced Output/*.xml`), et les slices affichées se choisissent avec les mêmes presets.
 
 | | |
 |---|---|
@@ -14,7 +14,8 @@ Comme [SliceChase](../SliceChase/README.md), l'effet lit le preset Advanced Outp
 
 | Nom | Type | Plage | Défaut | Description |
 |---|---|---|---|---|
-| Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Sans fichier, la sortie est transparente |
+| Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Slice Preset ne liste que les presets faits pour ce fichier. Vide, il les liste tous, et chacun utilise son fichier |
+| Slice Preset | Liste | | All Slices | Sélection de slices faite dans Tahua Launcher, voir [SliceChase](../SliceChase/README.md#presets-de-slices). All Slices : toutes les slices du fichier ci-dessus |
 | Mode | Liste | Texture, Color, Chase | Texture | Ce qu'affichent les slices, voir plus bas. Seuls les réglages du mode choisi sont affichés |
 | Threshold | Range | 0 – 1 | 0.5 | *Chase* : une slice part vers sa cible quand la luminance moyenne du layer (le mask) sur sa surface dépasse ce seuil |
 | Reach | Range | 0 – 0.5 | 0 | *Chase* : épaisseur de la zone qui déclenche les slices : chaque point de la slice prend le plus lumineux du layer à cette distance autour de lui (en hauteurs du layer). Une forme fine, un anneau par exemple, allume alors les slices qu'elle frôle. 0 : seulement ce qui est sous la slice |
@@ -72,11 +73,9 @@ Comme [SliceChase](../SliceChase/README.md), l'effet lit le preset Advanced Outp
 | X, Y, Z | Range | -1 – 1 | | Position du centre de l'écran, sur son plan d'origine (la face avant des slices), quelle que soit l'extrusion. Y vers le haut |
 | Rot X, Rot Y, Rot Z | Range | -180 – 180° | 0 | Rotation de l'écran (appliquée dans l'ordre Z, X, Y) |
 | Size | Range | 0.05 – 10 | 1 | Hauteur de l'écran ; la largeur suit le ratio de sa sortie |
-| Screens | Cases à cocher | | toutes cochées | Une case par écran du preset chargé (32 au maximum) |
-| Slices › Screen | Liste | | premier écran | Écran dont les cases ci-dessous montrent les familles. La liste porte les noms des écrans du preset |
-| Slices › Search | Texte | | vide | Recherche : seules les familles dont le nom contient ce texte (sans tenir compte des majuscules) ont une case. Vide, toutes s'affichent. Une famille masquée par la recherche garde son état coché ou décoché |
-| Slices | Cases à cocher | | toutes cochées | Une case par famille de slices de l'écran choisi dans Screen (64 au maximum) : la décocher éteint cette famille sur cet écran seulement. Voir [SliceChase](../SliceChase/README.md#écrans-et-familles) |
-| *famille* Z | Range | -1 – 1 | 0 | Sous chaque case : avance (positif) ou recule la famille sur l'écran choisi, en hauteurs d'écran, dans l'axe Z de l'écran. Enregistré par nom d'écran et de famille ; le mouvement Chase part de cette position |
+| Slices › Screen | Liste | | premier écran | Écran dont les réglages ci-dessous montrent les familles. La liste porte les noms des écrans du preset |
+| Slices › Search | Texte | | vide | Recherche : seules les familles dont le nom contient ce texte (sans tenir compte des majuscules) ont un réglage |
+| *famille* Z | Range | -1 – 1 | 0 | Un réglage par famille de slices sélectionnée, ou par groupe, de l'écran choisi dans Screen (64 au maximum) : avance (positif) ou recule la famille sur l'écran choisi, en hauteurs d'écran, dans l'axe Z de l'écran. Enregistré par nom d'écran et de famille ; le mouvement Chase part de cette position |
 
 ### Modes
 
@@ -86,7 +85,7 @@ Comme [SliceChase](../SliceChase/README.md), l'effet lit le preset Advanced Outp
 
 ### Placement des écrans
 
-Tant qu'un écran n'a pas été réglé, il est centré sur l'origine (X = Y = 0), 1 unité de haut, face à la caméra par défaut, et les écrans sont empilés en Z dans l'ordre du preset, du premier devant au dernier au fond, espacés de 0.1. Dès qu'un de ses réglages est modifié, sa position complète est enregistrée **par nom** dans la composition, comme les cases à cocher : elle survit à un preset réorganisé, et les noms absents du preset sont ignorés.
+Tant qu'un écran n'a pas été réglé, il est centré sur l'origine (X = Y = 0), 1 unité de haut, face à la caméra par défaut, et les écrans sont empilés en Z dans l'ordre du preset, du premier devant au dernier au fond, espacés de 0.1. Dès qu'un de ses réglages est modifié, sa position complète est enregistrée **par nom** dans la composition : elle survit à un preset réorganisé, et les noms absents du preset sont ignorés.
 
 Les réglages de placement par écran ne sont pas animables : ils éditent l'écran choisi dans Edit Screen. Les réglages Total et la caméra, eux, sont animables comme n'importe quel paramètre.
 
@@ -101,11 +100,16 @@ Les réglages de placement par écran ne sont pas animables : ils éditent l'éc
 
 ## Compatibilité
 
-- Resolume Arena / Avenue 7.4.0 ou plus récent (FFGL 2.x) : les cases à cocher et la liste Edit Screen renommées à la volée en ont besoin
+- Resolume Arena / Avenue 7.4.0 ou plus récent (FFGL 2.x) : les listes et réglages renommés à la volée en ont besoin
 - Windows 10/11 x64
 - macOS 10.15 ou plus récent, Intel et Apple Silicon (binaire universel)
 
 ## Notes de version
+
+### 1.8 — 2026-12-27
+- Slice Preset : les slices se choisissent avec un preset fait dans Tahua Launcher, avec des groupes qui comptent comme une seule slice.
+- Les cases à cocher Screens et Slices disparaissent. Une composition qui s'en servait affiche toutes les slices jusqu'à ce qu'un preset soit choisi.
+- Les décalages Z par famille restent dans le plugin ; un groupe a le sien.
 
 ### 1.7 — 2026-12-13
 - Matière unifiée, la même dans tous les modes : Base Color au fini satiné (léger reflet d'un studio fixe autour de la scène, liseré clair sur les faces vues de biais, reflet large de la lumière ponctuelle). Material Preset, Specular, Glossiness, Fresnel, Metallic, Reflection et Iridescence disparaissent. Emissive, Emissive Color, Bounce et Spread restent propres à *Texture*.

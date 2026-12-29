@@ -215,7 +215,7 @@ SliceEdges::SliceEdges()
 {
 	SetFragmentShader( unusedFragmentShader );
 
-	AddSlicesFileParam();
+	AddSliceParams();
 	// In pixels of the layer. Names become shader uniforms, so the spaced versions are display names only.
 	AddParam( ParamRange::Create( "Width", 2.0f, { 0.0f, 50.0f } ) );
 	AddParam( ParamRange::Create( "Overscan", 0.0f, { -50.0f, 50.0f } ) );
@@ -237,7 +237,6 @@ SliceEdges::SliceEdges()
 	AddParam( ParamRange::Create( "Roughness", 0.5f, { 0.0f, 1.0f } ) );
 	AddParam( ParamRange::Create( "Grain", 40.0f, { 4.0f, 400.0f } ) );
 	AddParam( ParamRange::Create( "Speed", 0.5f, { 0.0f, 1.0f } ) );
-	AddSelectionParams();
 }
 
 FFResult SliceEdges::Init()
@@ -258,12 +257,8 @@ void SliceEdges::Update()
 	float height = (float)currentViewport.height;
 	for( const PresetScreen& screen : preset.screens )
 	{
-		if( !IsSelected( screen ) )
-			continue;
 		for( const PresetSlice& slice : screen.slices )
 		{
-			if( !IsSelected( screen, slice ) )
-				continue;
 			float first = (float)( edges.size() / FLOATS_PER_EDGE );
 			float low[ 2 ] = { 1e30f, 1e30f }, high[ 2 ] = { -1e30f, -1e30f };
 			for( const std::vector< float >& ring : slice.contours )

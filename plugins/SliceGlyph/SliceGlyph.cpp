@@ -332,7 +332,7 @@ SliceGlyph::SliceGlyph()
 {
 	SetFragmentShader( unusedFragmentShader );
 
-	AddSlicesFileParam();
+	AddSliceParams();
 	// Names become shader uniforms, so the spaced versions are display names only.
 	std::vector< ParamOption::Option > styles;
 	for( int i = 0; i < glyphs::STYLE_COUNT; ++i )
@@ -354,7 +354,6 @@ SliceGlyph::SliceGlyph()
 	AddParam( change = ParamBool::Create( "Change", true ) );
 	AddParam( ParamRange::Create( "Spread", 0.5f, { 0.0f, 1.0f } ) );
 	AddParam( ParamRange::Create( "Flicker", 0.0f, { 0.0f, 1.0f } ) );
-	AddSelectionParams();
 }
 
 FFResult SliceGlyph::Init()
@@ -395,12 +394,10 @@ void SliceGlyph::PlaceSlots()
 	std::map< std::string, size_t > groupOf;
 	for( const PresetScreen& screen : preset.screens )
 	{
-		if( !IsSelected( screen ) )
-			continue;
 		std::string screenKey = std::to_string( &screen - preset.screens.data() );
 		for( const PresetSlice& slice : screen.slices )
 		{
-			if( !IsSelected( screen, slice ) || slice.triangles.empty() )
+			if( slice.triangles.empty() )
 				continue;
 			std::string key = placedGroup == (float)GROUP_ALL      ? std::string( "*" )
 			                : placedGroup == (float)GROUP_FAMILY ? screenKey + ">" + slice.family

@@ -26,11 +26,6 @@ std::string ScreenFamily( const std::string& screen, const std::string& family )
 	return screen + '>' + family;
 }
 
-bool HasFamily( const PresetScreen& screen, const std::string& family )
-{
-	return std::any_of( screen.slices.begin(), screen.slices.end(), [ & ]( const PresetSlice& slice ) { return slice.family == family; } );
-}
-
 std::set< std::string > Split( const std::string& text )
 {
 	std::set< std::string > names;
@@ -42,14 +37,6 @@ std::set< std::string > Split( const std::string& text )
 			names.insert( name );
 	}
 	return names;
-}
-
-std::string Join( const std::set< std::string >& names )
-{
-	std::string text;
-	for( const std::string& name : names )
-		text += ( text.empty() ? "" : std::string( 1, SEPARATOR ) ) + name;
-	return text;
 }
 
 // Saved offsets: "screen>family=offset|...", in the C++ classic locale so that a host running
@@ -102,41 +89,37 @@ void Log( const std::string& message )
 	FFGLLog::LogToHost( ( std::string( TAHUA_PLUGIN_NAME ) + ": " + message ).c_str() );
 }
 
+std::filesystem::file_time_type FileTime( const std::string& utf8Path )
+{
+	std::error_code error;
+	auto time = std::filesystem::last_write_time( std::filesystem::u8path( utf8Path ), error );
+	return error ? std::filesystem::file_time_type::min() : time;
+}
+
 }//End anonymous namespace
 
-void SliceEffect::AddSlicesFileParam()
+void SliceEffect::AddSliceParams()
 {
 	slicesFile = std::make_shared< ParamFile >( "Slices" );
 	SetFileParamInfo( (unsigned int)params.size(), "Slices", { "xml" }, "" );
 	params.push_back( slicesFile );
+
+	// Names become shader uniforms, hence no spaces.
+	selectionIndex   = AddListOption( "SlicePreset", "Slice Preset", MAX_SELECTIONS );
+	selectionIdIndex = (unsigned int)params.size();
+	selectionId      = ParamText::create( "SlicePresetId" );
+	AddParam( selectionId );
+	SetParamVisibility( selectionIdIndex, false, false );
 }
 
-void SliceEffect::AddSelectionParams( bool withOffsets )
+void SliceEffect::AddFamilyOffsetParams()
 {
-	// What is unchecked, saved by name so it survives a reordered or edited preset.
-	// Hidden: the checkboxes below are the UI. Names become shader uniforms, hence no spaces.
-	excludedScreensIndex = (unsigned int)params.size();
-	excludedScreens      = ParamText::create( "ExcludedScreens" );
-	AddParam( excludedScreens );
-	SetParamVisibility( excludedScreensIndex, false, false );
-	excludedFamiliesIndex = (unsigned int)params.size();
-	excludedFamilies      = ParamText::create( "ExcludedFamilies" );
-	AddParam( excludedFamilies );
-	SetParamVisibility( excludedFamiliesIndex, false, false );
-	if( withOffsets )
-	{
-		familyOffsetsIndex = (unsigned int)params.size();
-		familyOffsetsText  = ParamText::create( "FamilyOffsets" );
-		AddParam( familyOffsetsText );
-		SetParamVisibility( familyOffsetsIndex, false, false );
-	}
+	// Hidden: the sliders below are the UI.
+	familyOffsetsIndex = (unsigned int)params.size();
+	familyOffsetsText  = ParamText::create( "FamilyOffsets" );
+	AddParam( familyOffsetsText );
+	SetParamVisibility( familyOffsetsIndex, false, false );
 
-	// FFGL parameters cannot be added after construction: a pool of checkboxes is declared up
-	// front, then renamed and shown for the screens and slice families of the loaded preset.
-	firstScreenBox = (unsigned int)params.size();
-	for( int i = 0; i < MAX_SCREENS; ++i )
-		AddCheckbox( "Screen" + std::to_string( i + 1 ), "Screens" );
-	// The family checkboxes show the families of the screen picked here.
 	familyScreenIndex = AddScreenOption( "FamilyScreen", "Screen" );
 	SetParamGroup( familyScreenIndex, "Slices" );
 	// Only the families whose name contains this text are shown, whatever the case.
@@ -145,27 +128,17 @@ void SliceEffect::AddSelectionParams( bool withOffsets )
 	AddParam( familySearch );
 	SetParamGroup( searchIndex, "Slices" );
 	TrackParam( searchIndex );
-	firstFamilyBox = (unsigned int)params.size();
+	// FFGL parameters cannot be added after construction: a pool of sliders is declared up
+	// front, then renamed and shown for the slice families of the picked screen.
+	firstFamilySlider = (unsigned int)params.size();
 	for( int i = 0; i < MAX_FAMILIES; ++i )
 	{
-		AddCheckbox( "Family" + std::to_string( i + 1 ), "Slices" );
-		if( !withOffsets )
-			continue;
 		unsigned int index = (unsigned int)params.size();
 		AddParam( ParamRange::Create( "Family" + std::to_string( i + 1 ) + "Offset", 0.0f, { -1.0f, 1.0f } ) );
 		SetParamGroup( index, "Slices" );
 		SetParamVisibility( index, false, false );
 		TrackParam( index );
 	}
-}
-
-void SliceEffect::AddCheckbox( const std::string& name, const std::string& group )
-{
-	unsigned int index = (unsigned int)params.size();
-	AddParam( ParamBool::Create( name, true ) );
-	SetParamGroup( index, group );
-	SetParamVisibility( index, false, false );
-	TrackParam( index );
 }
 
 void SliceEffect::TrackParam( unsigned int index )
@@ -192,155 +165,199 @@ FFResult SliceEffect::SetTextParameter( unsigned int index, const char* value )
 	return result;
 }
 
-unsigned int SliceEffect::AddScreenOption( const std::string& name, const std::string& displayName )
+unsigned int SliceEffect::AddListOption( const std::string& name, const std::string& displayName, int size )
 {
 	unsigned int index = (unsigned int)params.size();
-	std::vector< ParamOption::Option > screens;
-	for( int i = 0; i < MAX_SCREENS; ++i )
-		screens.push_back( { "Screen" + std::to_string( i + 1 ), (float)i } );
-	AddParam( ParamOption::Create( name, screens ) );
+	std::vector< ParamOption::Option > entries;
+	for( int i = 0; i < size; ++i )
+		entries.push_back( { name + std::to_string( i + 1 ), (float)i } );
+	AddParam( ParamOption::Create( name, entries ) );
 	SetParamDisplayName( index, displayName, false );
 	SetParamElements( index, { "-" }, { 0.0f }, false );
 	TrackParam( index );
 	return index;
 }
 
-void SliceEffect::ShowScreenNames( unsigned int index )
+void SliceEffect::ShowList( unsigned int index, const std::vector< std::string >& names, int choice )
 {
-	std::vector< std::string > names;
 	std::vector< float > values;
-	for( size_t i = 0; i < preset.screens.size() && i < MAX_SCREENS; ++i )
-	{
-		names.push_back( preset.screens[ i ].name );
+	for( size_t i = 0; i < names.size(); ++i )
 		values.push_back( (float)i );
-	}
-	if( names.empty() )
-	{
-		names.push_back( "-" );
-		values.push_back( 0.0f );
-	}
 	SetParamElements( index, names, values, true );
-	if( params[ index ]->GetValue() >= (float)names.size() )
+	if( params[ index ]->GetValue() != (float)choice )
 	{
-		params[ index ]->SetValue( 0.0f );
+		params[ index ]->SetValue( (float)choice );
 		RaiseParamEvent( index, FF_EVENT_FLAG_VALUE );
 	}
 }
 
+unsigned int SliceEffect::AddScreenOption( const std::string& name, const std::string& displayName )
+{
+	return AddListOption( name, displayName, MAX_SCREENS );
+}
+
+void SliceEffect::ShowScreenNames( unsigned int index )
+{
+	std::vector< std::string > names;
+	for( size_t i = 0; i < preset.screens.size() && i < MAX_SCREENS; ++i )
+		names.push_back( preset.screens[ i ].name );
+	if( names.empty() )
+		names.push_back( "-" );
+	int choice = (int)params[ index ]->GetValue();
+	ShowList( index, names, choice < (int)names.size() ? choice : 0 );
+}
+
+bool SliceEffect::PollSelections()
+{
+	auto now = std::chrono::steady_clock::now();
+	if( now < nextPoll )
+		return false;
+	nextPoll         = now + std::chrono::milliseconds( 500 );
+	std::string path = SelectionsPath();
+	auto time        = FileTime( path );
+	if( time == selectionsTime )
+		return false;
+	selectionsTime = time;
+	std::string error;
+	// Unreadable: what was read before is kept.
+	if( !ReadSelections( path, selections, error ) )
+	{
+		Log( error );
+		return false;
+	}
+	if( selections.size() > MAX_SELECTIONS - 2 )
+		Log( "too many slice presets, the last ones are not listed" );
+	return true;
+}
+
+const SliceSelection* SliceEffect::PickedSelection() const
+{
+	for( const SliceSelection& selection : selections )
+		if( selection.id == pickedId )
+			return &selection;
+	return nullptr;
+}
+
+void SliceEffect::ShowSelections()
+{
+	std::vector< std::string > names{ "All Slices" };
+	shownIds   = { "" };
+	int choice = pickedId.empty() ? 0 : -1;
+	// Those made for the Slices file; without one, all of them, with their file if there are several.
+	const std::string& file = slicesFile->text;
+	bool severalFiles       = std::any_of( selections.begin(), selections.end(), [ & ]( const SliceSelection& s ) { return s.output != selections.front().output; } );
+	for( const SliceSelection& selection : selections )
+	{
+		bool fits = file.empty() || IsFor( selection, file );
+		if( selection.id == pickedId )
+			choice = (int)names.size();
+		else if( !fits || names.size() >= MAX_SELECTIONS - 1 )
+			continue;
+		bool showFile = severalFiles && ( file.empty() || !fits );
+		names.push_back( showFile ? selection.name + " (" + std::filesystem::u8path( selection.output ).stem().u8string() + ")" : selection.name );
+		shownIds.push_back( selection.id );
+	}
+	// Deleted, or made on another machine.
+	if( choice < 0 )
+	{
+		choice = (int)names.size();
+		names.push_back( "(missing)" );
+		shownIds.push_back( pickedId );
+	}
+	ShowList( selectionIndex, names, choice );
+}
+
 SliceEffect::SelectionUpdate SliceEffect::UpdateSelection()
 {
-	// The host changes the file or restores the saved exclusions (composition load, undo):
-	// the checkboxes follow. Otherwise a checkbox that differs from the exclusions was clicked.
-	bool reload   = slicesFile->text != loadedPath;
-	bool restored = excludedScreens->text != Join( screenExclusions ) || excludedFamilies->text != Join( familyExclusions ) ||
-	                ( familyOffsetsText && familyOffsetsText->text != JoinOffsets( familyOffsets ) );
-	if( reload )
-	{
-		loadedPath = slicesFile->text;
-		preset     = Preset();
-		std::string error;
-		if( !loadedPath.empty() && !LoadPreset( loadedPath, preset, error ) )
-			Log( error );
-		if( preset.screens.size() > MAX_SCREENS )
-			Log( "more screens than checkboxes, the last ones are always on" );
-		for( const PresetScreen& screen : preset.screens )
-		{
-			std::set< std::string > families;
-			for( const PresetSlice& slice : screen.slices )
-				families.insert( slice.family );
-			if( families.size() > MAX_FAMILIES )
-				Log( screen.name + ": more slice families than checkboxes, the last ones are always on" );
-		}
-		ShowScreenNames( familyScreenIndex );
-	}
-	if( restored )
-	{
-		screenExclusions = Split( excludedScreens->text );
-		familyExclusions = Split( excludedFamilies->text );
-		if( familyOffsetsText )
-			familyOffsets = ParseOffsets( familyOffsetsText->text );
-	}
 	bool resynced  = trackedChanges > 1;
 	trackedChanges = 0;
-	if( resynced && !reload && !restored )
-		Log( "the host sent back several earlier values at once: the selection is kept as it was" );
-	// Picking another screen only shows other checkboxes: the family checkboxes still show the
-	// previous screen's families, and must not be read as clicked.
-	int count    = (int)std::min( preset.screens.size(), (size_t)MAX_SCREENS );
-	int picked   = count > 0 ? std::clamp( (int)params[ familyScreenIndex ]->GetValue(), 0, count - 1 ) : -1;
-	bool toggled = false;
-	if( !reload && !restored && !resynced )
+
+	// The host restores the saved id (composition load, undo): the list follows. Otherwise a
+	// choice that is not the one shown was picked.
+	bool restored = selectionId->text != pickedId;
+	bool clicked  = false;
+	int choice    = (int)params[ selectionIndex ]->GetValue();
+	if( restored )
+		pickedId = selectionId->text;
+	else if( !resynced && choice < (int)shownIds.size() && shownIds[ choice ] != pickedId )
 	{
-		toggled |= ReadCheckboxes( firstScreenBox, shownScreens, screenExclusions );
-		if( picked == familyScreen )
+		clicked = true;
+		pickedId = selectionId->text = shownIds[ choice ];
+		RaiseParamEvent( selectionIdIndex, FF_EVENT_FLAG_VALUE );
+	}
+	bool listed = PollSelections();
+	bool fileChanged = slicesFile->text != readSlicesFile;
+	// Another file picked by hand, not restored with the preset: a preset made for another one is dropped.
+	if( fileChanged && applied && !restored && !clicked && !slicesFile->text.empty() )
+	{
+		const SliceSelection* picked = PickedSelection();
+		if( picked && !IsFor( *picked, slicesFile->text ) )
 		{
-			toggled |= ReadFamilyCheckboxes();
-			toggled |= ReadFamilyOffsets();
+			pickedId = selectionId->text = "";
+			RaiseParamEvent( selectionIdIndex, FF_EVENT_FLAG_VALUE );
 		}
 	}
-	// A new search only shows other checkboxes, like picking another screen.
-	bool searched = familySearch->text != shownSearch;
-	if( !reload && !restored && !toggled && picked == familyScreen && !searched && !resynced )
-		return {};
+	if( listed || restored || resynced || fileChanged || shownIds.empty() )
+		ShowSelections();
 
-	shownScreens.clear();
-	std::vector< bool > screensOn;
-	for( const PresetScreen& screen : preset.screens )
+	// Family sliders: like the list, but several at once, for the screen that was picked.
+	bool offsetsRestored = familyOffsetsText && familyOffsetsText->text != JoinOffsets( familyOffsets );
+	bool offsetsMoved    = false;
+	bool familiesPicked  = familyOffsetsText && ( (int)params[ familyScreenIndex ]->GetValue() != familyScreenChoice || familySearch->text != shownSearch );
+	if( offsetsRestored )
 	{
-		if( shownScreens.size() == MAX_SCREENS )
-			break;
-		shownScreens.push_back( screen.name );
-		screensOn.push_back( IsSelected( screen ) );
-	}
-	familyScreen = picked;
-	shownSearch  = familySearch->text;
-	shownFamilies.clear();
-	std::vector< bool > familiesOn;
-	if( picked >= 0 )
-	{
-		const PresetScreen& screen = preset.screens[ picked ];
-		std::set< std::string > families;
-		for( const PresetSlice& slice : screen.slices )
-			if( Contains( slice.family, shownSearch ) )
-				families.insert( slice.family );
-		shownFamilies.assign( families.begin(), families.end() );
-		shownFamilies.resize( std::min( shownFamilies.size(), (size_t)MAX_FAMILIES ) );
-		for( const std::string& family : shownFamilies )
-			familiesOn.push_back( IsFamilyOn( screen.name, family ) );
-	}
-
-	ShowCheckboxes( firstScreenBox, 1, MAX_SCREENS, shownScreens, screensOn );
-	ShowCheckboxes( firstFamilyBox, FamilyStride(), MAX_FAMILIES, shownFamilies, familiesOn );
-	ShowFamilyOffsets();
-	WriteExclusions( excludedScreensIndex, *excludedScreens, screenExclusions );
-	WriteExclusions( excludedFamiliesIndex, *excludedFamilies, familyExclusions );
-	if( familyOffsetsText && familyOffsetsText->text != JoinOffsets( familyOffsets ) )
-	{
+		familyOffsets           = ParseOffsets( familyOffsetsText->text );
 		familyOffsetsText->text = JoinOffsets( familyOffsets );
-		RaiseParamEvent( familyOffsetsIndex, FF_EVENT_FLAG_VALUE );
 	}
-	return { reload, reload || restored || toggled, resynced };
+	else if( familyOffsetsText && !resynced && !familiesPicked )
+		offsetsMoved = ReadFamilyOffsets();
+
+	SelectionUpdate update;
+	update.resynced = resynced;
+	if( !applied || listed || restored || clicked || fileChanged )
+	{
+		readSlicesFile                = slicesFile->text;
+		const SliceSelection* picked = PickedSelection();
+		std::string path              = picked ? FindOutput( *picked, readSlicesFile ) : pickedId.empty() ? readSlicesFile : std::string();
+		// Saved presets are the moment to notice that the output they were made from changed too.
+		update.presetLoaded = path != loadedPath || ( listed && !path.empty() && FileTime( path ) != loadedTime );
+		if( update.presetLoaded )
+		{
+			loadedPath = path;
+			loadedTime = FileTime( path );
+			output     = Preset();
+			std::string error;
+			if( !path.empty() && !LoadPreset( path, output, error ) )
+				Log( error );
+		}
+		SliceSelection selection = picked ? *picked : SliceSelection();
+		if( !applied || update.presetLoaded || pickedId != appliedId || !( selection == appliedSelection ) )
+		{
+			if( !pickedId.empty() && !picked )
+				Log( "the picked slice preset is not in " + SelectionsPath() );
+			preset           = picked ? ApplySelection( output, selection ) : output;
+			applied          = true;
+			appliedId        = pickedId;
+			appliedSelection = std::move( selection );
+			update.changed   = true;
+		}
+	}
+	if( familyOffsetsText )
+	{
+		if( update.presetLoaded )
+			ShowScreenNames( familyScreenIndex );
+		if( update.changed || offsetsRestored || familiesPicked || resynced )
+			ShowFamilyOffsets();
+		update.changed |= offsetsRestored || offsetsMoved;
+	}
+	return update;
 }
 
 void SliceEffect::ClearPreset()
 {
 	loadedPath.clear();
-	preset = Preset();
-}
-
-bool SliceEffect::IsSelected( const PresetScreen& screen ) const
-{
-	return screenExclusions.count( screen.name ) == 0;
-}
-
-bool SliceEffect::IsSelected( const PresetScreen& screen, const PresetSlice& slice ) const
-{
-	return IsFamilyOn( screen.name, slice.family );
-}
-
-bool SliceEffect::IsFamilyOn( const std::string& screen, const std::string& family ) const
-{
-	return familyExclusions.count( family ) == 0 && familyExclusions.count( ScreenFamily( screen, family ) ) == 0;
+	output = preset = Preset();
+	applied         = false;
 }
 
 float SliceEffect::FamilyOffset( const PresetScreen& screen, const PresetSlice& slice ) const
@@ -354,117 +371,56 @@ float SliceEffect::OffsetOf( const std::string& screen, const std::string& famil
 	return saved != familyOffsets.end() ? saved->second : 0.0f;
 }
 
-bool SliceEffect::ReadCheckboxes( unsigned int first, const std::vector< std::string >& names, std::set< std::string >& exclusions )
-{
-	bool changed = false;
-	for( size_t i = 0; i < names.size(); ++i )
-	{
-		bool checked = params[ first + i ]->GetValue() > 0.5f;
-		if( checked == ( exclusions.count( names[ i ] ) == 0 ) )
-			continue;
-		if( checked )
-			exclusions.erase( names[ i ] );
-		else
-			exclusions.insert( names[ i ] );
-		changed = true;
-	}
-	return changed;
-}
-
-bool SliceEffect::ReadFamilyCheckboxes()
-{
-	if( familyScreen < 0 )
-		return false;
-	const std::string& screen = preset.screens[ familyScreen ].name;
-	bool changed              = false;
-	for( size_t i = 0; i < shownFamilies.size(); ++i )
-	{
-		const std::string& family = shownFamilies[ i ];
-		bool checked              = params[ firstFamilyBox + i * FamilyStride() ]->GetValue() > 0.5f;
-		if( checked == IsFamilyOn( screen, family ) )
-			continue;
-		changed = true;
-		if( !checked )
-		{
-			familyExclusions.insert( ScreenFamily( screen, family ) );
-			continue;
-		}
-		familyExclusions.erase( ScreenFamily( screen, family ) );
-		// Off on every screen until now: it stays off on the other screens.
-		if( familyExclusions.erase( family ) == 0 )
-			continue;
-		for( const PresetScreen& other : preset.screens )
-			if( other.name != screen && HasFamily( other, family ) )
-				familyExclusions.insert( ScreenFamily( other.name, family ) );
-	}
-	return changed;
-}
-
 bool SliceEffect::ReadFamilyOffsets()
 {
-	if( !familyOffsetsText || familyScreen < 0 )
-		return false;
-	const std::string& screen = preset.screens[ familyScreen ].name;
-	bool changed              = false;
+	bool changed = false;
 	for( size_t i = 0; i < shownFamilies.size(); ++i )
 	{
-		float offset = params[ firstFamilyBox + i * 2 + 1 ]->GetValue();
-		if( offset == OffsetOf( screen, shownFamilies[ i ] ) )
+		float offset = params[ firstFamilySlider + i ]->GetValue();
+		if( offset == OffsetOf( familyScreen, shownFamilies[ i ] ) )
 			continue;
 		if( offset == 0.0f )
-			familyOffsets.erase( ScreenFamily( screen, shownFamilies[ i ] ) );
+			familyOffsets.erase( ScreenFamily( familyScreen, shownFamilies[ i ] ) );
 		else
-			familyOffsets[ ScreenFamily( screen, shownFamilies[ i ] ) ] = offset;
+			familyOffsets[ ScreenFamily( familyScreen, shownFamilies[ i ] ) ] = offset;
 		changed = true;
 	}
-	return changed;
-}
-
-void SliceEffect::ShowCheckboxes( unsigned int first, unsigned int stride, int poolSize, const std::vector< std::string >& names, const std::vector< bool >& checked )
-{
-	for( int i = 0; i < poolSize; ++i )
+	if( changed )
 	{
-		unsigned int index = first + i * stride;
-		bool shown         = i < (int)names.size();
-		SetParamVisibility( index, shown, true );
-		if( !shown )
-			continue;
-		SetParamDisplayName( index, names[ i ], true );
-		float value = checked[ i ] ? 1.0f : 0.0f;
-		if( params[ index ]->GetValue() != value )
-		{
-			params[ index ]->SetValue( value );
-			RaiseParamEvent( index, FF_EVENT_FLAG_VALUE );
-		}
+		familyOffsetsText->text = JoinOffsets( familyOffsets );
+		RaiseParamEvent( familyOffsetsIndex, FF_EVENT_FLAG_VALUE );
 	}
+	return changed;
 }
 
 void SliceEffect::ShowFamilyOffsets()
 {
-	if( !familyOffsetsText )
-		return;
+	familyScreenChoice = (int)params[ familyScreenIndex ]->GetValue();
+	shownSearch        = familySearch->text;
+	std::set< std::string > families;
+	if( familyScreenChoice < (int)preset.screens.size() )
+	{
+		const PresetScreen& screen = preset.screens[ familyScreenChoice ];
+		familyScreen               = screen.name;
+		for( const PresetSlice& slice : screen.slices )
+			if( Contains( slice.family, shownSearch ) )
+				families.insert( slice.family );
+	}
+	shownFamilies.assign( families.begin(), families.end() );
+	shownFamilies.resize( std::min( shownFamilies.size(), (size_t)MAX_FAMILIES ) );
 	for( int i = 0; i < MAX_FAMILIES; ++i )
 	{
-		unsigned int index = firstFamilyBox + i * 2 + 1;
+		unsigned int index = firstFamilySlider + i;
 		bool shown         = i < (int)shownFamilies.size();
 		SetParamVisibility( index, shown, true );
 		if( !shown )
 			continue;
 		SetParamDisplayName( index, shownFamilies[ i ] + " Z", true );
-		float value = OffsetOf( preset.screens[ familyScreen ].name, shownFamilies[ i ] );
+		float value = OffsetOf( familyScreen, shownFamilies[ i ] );
 		if( params[ index ]->GetValue() != value )
 		{
 			params[ index ]->SetValue( value );
 			RaiseParamEvent( index, FF_EVENT_FLAG_VALUE );
 		}
 	}
-}
-
-void SliceEffect::WriteExclusions( unsigned int index, ParamText& param, const std::set< std::string >& exclusions )
-{
-	std::string text = Join( exclusions );
-	if( param.text == text )
-		return;
-	param.text = text;
-	RaiseParamEvent( index, FF_EVENT_FLAG_VALUE );
 }

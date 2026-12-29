@@ -14,11 +14,12 @@ Comme SliceChase et SliceEdges, l'effet lit le preset Advanced Output exporté e
 
 | Nom | Type | Plage | Défaut | Description |
 |---|---|---|---|---|
-| Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Sans fichier, la sortie est transparente |
+| Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Slice Preset ne liste que les presets faits pour ce fichier. Vide, il les liste tous, et chacun utilise son fichier |
+| Slice Preset | Liste | | All Slices | Sélection de slices faite dans Tahua Launcher, voir [SliceChase](../SliceChase/README.md#presets-de-slices). All Slices : toutes les slices du fichier ci-dessus |
 | Style | Liste | voir ci-dessous | Mix | Famille de symboles |
 | Complexity | Range | 0 – 1 | 0.5 | Densité : nombre de symboles, de runes, de pistes, d'étoiles... |
 | Seed | Range | 0 – 100 | 0 | Change tous les symboles ; une valeur donnée redonne toujours les mêmes |
-| Group | Liste | Slice / Family / All | Slice | Ce qui forme une forme : chaque slice, chaque famille de slices d'un écran, ou toutes les slices cochées réunies (voir ci-dessous) |
+| Group | Liste | Slice / Family / All | Slice | Ce qui forme une forme : chaque slice, chaque famille de slices d'un écran, ou toutes les slices sélectionnées réunies (voir ci-dessous) |
 | Fit | Liste | Shape / Inscribed / Box | Shape | Shape : le tracé suit la forme. Inscribed : un symbole dans le plus grand cercle inscrit. Box : un symbole étiré sur le rectangle englobant, découpé par la forme |
 | Size | Range | 0.1 – 1.5 | 0.85 | Shape : place prise par chaque symbole dans son cercle (runes, sceaux...) et hauteur de la bande de runes. Inscribed et Box : taille du symbole |
 | Thickness | Range | 0 – 20 px | 2 | Épaisseur des traits, en pixels du layer |
@@ -31,19 +32,16 @@ Comme SliceChase et SliceEdges, l'effet lit le preset Advanced Output exporté e
 | Change | Case | | cochée | Un nouveau tracé à chaque cycle. Décochée, chaque forme garde le sien |
 | Spread | Range | 0 – 1 | 0.5 | À 0, toutes les formes suivent le même cycle ; à 1, chacune est décalée (fixe pour une forme donnée) |
 | Flicker | Range | 0 – 1 | 0 | Part des traits éteints au hasard, retirée à chaque quart de beat |
-| Screens | Cases à cocher | | toutes cochées | Une case par écran du preset chargé (32 au maximum) |
-| Slices › Screen | Liste | | premier écran | Écran dont les cases ci-dessous montrent les familles |
-| Slices | Cases à cocher | | toutes cochées | Une case par famille de slices de l'écran choisi dans Screen (64 au maximum) |
 
 ### Group
 
 - **Slice** : chaque slice est une forme.
 - **Family** : les slices d'une même famille (`METAL_1`, `METAL_2`... donnent `METAL`) forment une seule forme, sur chaque écran. Une même famille sur deux écrans compte pour deux formes.
-- **All** : toutes les slices cochées, de tous les écrans cochés, forment une seule forme globale.
+- **All** : toutes les slices sélectionnées, de tous les écrans, forment une seule forme globale.
 
 Une forme réunissant plusieurs slices est leur union : les bords partagés entre deux slices, ou recouverts par une autre slice, ne comptent pas comme des bords. Le tracé n'est visible qu'à travers les slices. Cycle, Change et Spread s'appliquent par forme.
 
-Un preset contient souvent une slice plein cadre (fond, master) : en mode All, elle fait de la forme globale un simple rectangle. Décoche son écran ou sa famille.
+Un preset contient souvent une slice plein cadre (fond, master) : en mode All, elle fait de la forme globale un simple rectangle. Ne la mets pas dans le preset de slices.
 
 ### Fit Shape
 
@@ -113,8 +111,6 @@ Chaque tracé est une suite de traits dans l'ordre de dessin, comme à la main.
 
 Avec Change cochée, chaque forme prend un nouveau tracé au début de son cycle : avec Write + Erase, il apparaît sur une forme vide. Avec Spread, les formes ne changent pas toutes en même temps.
 
-Les écrans et familles fonctionnent comme dans [SliceChase](../SliceChase/README.md#écrans-et-familles).
-
 ## Fonctionnement
 
 - Les tracés sont générés sur le CPU, en segments, arcs et points, à partir d'une graine propre à chaque forme, de Seed et du numéro de cycle. Seules les formes qui changent de cycle sont regénérées, et seule leur part de la texture est réécrite.
@@ -127,11 +123,15 @@ Mesuré sur le preset de test (467 slices, 1080p, Release) : moins d'une millise
 
 ## Compatibilité
 
-- Resolume Arena / Avenue 7.4.0 ou plus récent (FFGL 2.x) : les cases à cocher renommées à la volée en ont besoin
+- Resolume Arena / Avenue 7.4.0 ou plus récent (FFGL 2.x) : la liste de presets, remplie à la volée, en a besoin
 - Windows 10/11 x64
 - macOS 10.15 ou plus récent, Intel et Apple Silicon (binaire universel)
 
 ## Notes de version
+
+### 1.4 — 2026-12-27
+- Slice Preset : les slices se choisissent avec un preset fait dans Tahua Launcher, avec des groupes qui comptent comme une seule slice.
+- Les cases à cocher Screens et Slices disparaissent. Une composition qui s'en servait affiche toutes les slices jusqu'à ce qu'un preset soit choisi.
 
 ### 1.3 — 2026-12-08
 - 10 nouveaux styles : Alchemy, Hexagram, Sacred, Mandala, Spiro, Script, Truchet, Hex, Lightning et Topo, qui suivent eux aussi la forme en Fit Shape. Mix pioche aussi parmi eux.

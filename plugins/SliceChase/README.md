@@ -14,28 +14,25 @@ Un plugin FFGL n'a pas accès aux slices de Resolume. On lui donne donc le prese
 
 | Nom | Type | Plage | Défaut | Description |
 |---|---|---|---|---|
-| Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Sans fichier, la sortie est transparente |
+| Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Slice Preset ne liste que les presets faits pour ce fichier. Vide, il les liste tous, et chacun utilise son fichier |
+| Slice Preset | Liste | | All Slices | Sélection de slices faite dans Tahua Launcher, voir [ci-dessous](#presets-de-slices). All Slices : toutes les slices du fichier ci-dessus |
 | Threshold | Range | 0 – 1 | 0.5 | Une slice s'allume quand la luminance moyenne du mask (× alpha) sur sa surface dépasse ce seuil |
 | Reach | Range | 0 – 0.5 | 0 | Épaisseur de la zone qui allume les slices : chaque point de la slice prend le plus lumineux du mask à cette distance autour de lui (en hauteurs du mask). Une forme fine, un anneau par exemple, allume alors les slices qu'elle frôle. 0 : seulement ce qui est sous la slice |
 | Fade In | Range | 0 – 10 s | 0 | Durée pour passer d'éteinte à allumée |
 | Fade Out | Range | 0 – 10 s | 0 | Durée pour passer d'allumée à éteinte |
 | Color | Couleur | | blanc | Couleur des slices allumées ; le reste est transparent |
-| Screens | Cases à cocher | | toutes cochées | Une case par écran du preset chargé (32 au maximum) |
-| Slices › Screen | Liste | | premier écran | Écran dont les cases ci-dessous montrent les familles. La liste porte les noms des écrans du preset |
-| Slices › Search | Texte | | vide | Recherche : seules les familles dont le nom contient ce texte (sans tenir compte des majuscules) ont une case. Vide, toutes s'affichent. Une famille masquée par la recherche garde son état coché ou décoché |
-| Slices | Cases à cocher | | toutes cochées | Une case par famille de slices de l'écran choisi dans Screen (64 au maximum) : la décocher éteint cette famille sur cet écran seulement |
 
-### Écrans et familles
+### Presets de slices
 
-Les cases sont construites à partir du XML chargé : elles portent les noms de ton Advanced Output, quel que soit le preset.
+Les sélections se font dans [Tahua Launcher](https://github.com/JVlatt/tahua-launcher), onglet **Sélections de slices**, et tous les plugins Slice et Stage3D les partagent. Chaque preset est fait pour un fichier Advanced Output, reconnu par son nom. Avec Slices rempli, la liste ne montre que les presets de ce fichier ; changer de fichier remet All Slices si le preset choisi n'est pas fait pour lui. Avec Slices vide, elle les montre tous, et en choisir un suffit.
 
-Une **famille** regroupe les slices dont le nom ne diffère que par le numéro final : `METAL_1` … `METAL_40` donnent `METAL`, `Wing 3` donne `Wing`, `EYE-02` donne `EYE`. Un nom sans numéro final forme sa propre famille.
+- Un preset contient des **slices seules** et des **groupes**. Un groupe compte comme une seule slice : ici, il s'allume d'un bloc selon la moyenne du mask sur toute sa surface. Les interstices de moins de 3 pixels entre ses pièces sont refermés.
+- Un groupe peut réunir des slices de plusieurs écrans.
+- L'éditeur enregistre à chaque changement, et les plugins suivent en moins d'une seconde, Resolume ouvert.
+- La composition retient le preset par identifiant : le renommer ou le déplacer ne change rien. S'il est supprimé, la liste affiche `(missing)` et rien n'est dessiné.
+- Les slices sont retrouvées par nom d'écran et de slice, puis par identifiant Resolume si le nom a changé.
 
-Les familles se choisissent **écran par écran** : la liste Screen du panneau Slices choisit l'écran, et les cases montrent ses familles. Une famille présente sur plusieurs écrans peut être allumée sur l'un et éteinte sur l'autre. Une composition enregistrée avant ce choix par écran garde ses familles décochées éteintes sur tous les écrans ; recocher une de ces familles sur un écran la rallume sur cet écran seulement.
-
-Ce qui est décoché est enregistré **par nom** dans la composition, pas par position. Les choix restent valables si le preset est réorganisé. Avec un autre preset, les noms qui n'y existent pas sont ignorés.
-
-Au-delà de 32 écrans, ou de 64 familles sur un écran, les suivants n'ont pas de case et restent toujours actifs ; un message l'indique dans le log de Resolume. Pour les familles, Search permet d'atteindre celles qui dépassent : seules les 64 premières familles qui correspondent à la recherche ont une case.
+Les presets sont dans `Documents/Tahua/Slices/selections.xml`. Pour jouer sur une autre machine, copie ce fichier et le fichier Advanced Output. Le plugin prend le fichier du paramètre Slices s'il porte le bon nom, sinon il le cherche à son emplacement d'origine, puis sous le même nom dans `Documents/Resolume Arena/Presets/Advanced Output` (ou Avenue).
 
 ## Fonctionnement
 
@@ -55,11 +52,15 @@ Les coordonnées sont normalisées par la taille de composition enregistrée dan
 
 ## Compatibilité
 
-- Resolume Arena / Avenue 7.4.0 ou plus récent (FFGL 2.x) : les cases à cocher renommées à la volée en ont besoin
+- Resolume Arena / Avenue 7.4.0 ou plus récent (FFGL 2.x) : la liste de presets, remplie à la volée, en a besoin
 - Windows 10/11 x64
 - macOS 10.15 ou plus récent, Intel et Apple Silicon (binaire universel)
 
 ## Notes de version
+
+### 1.5 — 2026-12-27
+- Slice Preset : les slices se choisissent avec un preset fait dans Tahua Launcher, avec des groupes qui comptent comme une seule slice.
+- Les cases à cocher Screens et Slices disparaissent. Une composition qui s'en servait affiche toutes les slices jusqu'à ce qu'un preset soit choisi.
 
 ### 1.4 — 2026-12-13
 - Reach : élargit la zone du mask qui allume les slices, pour qu'une forme fine (un anneau…) touche plus de slices.

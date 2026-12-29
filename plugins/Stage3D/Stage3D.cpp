@@ -608,7 +608,7 @@ Stage3D::Stage3D()
 {
 	SetFragmentShader( unusedFragmentShader );
 
-	AddSlicesFileParam();
+	AddSliceParams();
 
 	// What the slices show. Names become shader uniforms, so the spaced versions are display
 	// names only.
@@ -797,7 +797,7 @@ Stage3D::Stage3D()
 	AddParam( placementsText );
 	SetParamVisibility( placementsIndex, false, false );
 
-	AddSelectionParams( true );// each family's z offset, in screen heights, on each screen
+	AddFamilyOffsetParams();// each family's z offset, in screen heights, on each screen
 
 	// Set by the plugin itself: the host may hold stale values of them (see SelectionUpdate).
 	for( unsigned int i = 0; i < 7; ++i )
@@ -1400,7 +1400,7 @@ void Stage3D::UploadScreens()
 	for( size_t s = 0; s < preset.screens.size(); ++s )
 	{
 		const PresetScreen& screen = preset.screens[ s ];
-		if( !IsSelected( screen ) )
+		if( !screen.selected )
 			continue;
 		ScreenDraw draw{ (int)s, vertexCount(), 0, 0 };
 		// The backdrop: two triangles over the whole screen.
@@ -1410,8 +1410,7 @@ void Stage3D::UploadScreens()
 
 		std::vector< const PresetSlice* > slices;
 		for( const PresetSlice& slice : screen.slices )
-			if( IsSelected( screen, slice ) )
-				slices.push_back( &slice );
+			slices.push_back( &slice );
 		int firstSlice = sliceCount;
 		size_t firstSliceDraw = sliceDraws.size();
 		for( const PresetSlice* slice : slices )

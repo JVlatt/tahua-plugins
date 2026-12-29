@@ -11,16 +11,24 @@ namespace
 {
 // Cells are stored one per texel in rows of this many texels.
 const int TEXELS_PER_ROW = 1024;
-const int VERTEX_FLOATS  = 10;
+const int VERTEX_FLOATS  = 12;
 // Cells shared by all the pools' grids: more follows the shapes more closely, but takes longer.
 const float CELL_BUDGET = 250000.0f;
 // Merge: slices closer than this, in pixels of the layer, touch.
 const float NEIGHBOUR_GAP = 8.0f;
+// How far out of the shapes Dispersion goes at most, against their radius. The shader has it too.
+const float LARGEST_SPILL = 0.8f;
 
 enum Mode
 {
 	MODE_EACH,
 	MODE_MERGE
+};
+
+enum Spread
+{
+	SPREAD_FLOW,
+	SPREAD_BLOB
 };
 
 enum Animation
@@ -43,13 +51,14 @@ const char fillVertexShader[] = R"(
 layout( location = 0 ) in vec2 position;// in pixels
 layout( location = 1 ) in vec3 origin;  // low corner of the grid x, y in pixels, first texel
 layout( location = 2 ) in vec3 cells;   // cells across, up, size in pixels
-layout( location = 3 ) in vec2 extent;  // last arrival, radius of the shape, in pixels
+layout( location = 3 ) in vec4 extent;  // last arrival, radius of the shape, in pixels; blob: last vein, longest lag
 uniform vec2 resolution;
 out vec2 pixel;
 flat out vec3 gridOrigin;
 flat out vec3 gridCells;
 flat out float travel;
 flat out float radius;
+flat out vec2 veins;
 
 void main()
 {
@@ -59,6 +68,7 @@ void main()
 	gridCells   = cells;
 	travel      = extent.x;
 	radius      = extent.y;
+	veins       = extent.zw;
 }
 )";
 
@@ -69,9 +79,15 @@ uniform sampler2D arrivals;
 uniform vec4 color;
 uniform vec2 levels;// how much of the shapes is filled, and drained; filled goes on past 1
 uniform float organic;
+uniform bool blob;
+uniform float blobThickness;
+uniform float spreadSpeed;
 uniform float scale;
 uniform float thickness;// of the outline in pixels, 0 to fill the whole shape
 uniform float softness;
+uniform float dispersion;
+uniform float extrude;
+uniform float emissive;
 uniform float relief;
 uniform float seconds;
 uniform float beats;
@@ -82,6 +98,7 @@ flat in vec3 gridOrigin;
 flat in vec3 gridCells;
 flat in float travel;
 flat in float radius;
+flat in vec2 veins;// blob: when the last one is reached, longest lag behind them
 out vec4 fragColor;
 
 float Lattice( ivec2 p )
@@ -118,19 +135,38 @@ float Fractal( vec2 p )
 	return sum;
 }
 
-vec2 Cell( ivec2 c )
+vec3 Cell( ivec2 c )
 {
 	c     = clamp( c, ivec2( 0 ), ivec2( gridCells.xy ) - 1 );
 	int k = int( gridOrigin.z ) + c.y * int( gridCells.x ) + c.x;
-	return texelFetch( arrivals, ivec2( k % 1024, k / 1024 ), 0 ).rg;
+	return texelFetch( arrivals, ivec2( k % 1024, k / 1024 ), 0 ).rgb;
 }
 
-// When the liquid gets to p, in pixels travelled, and with outline how far p is from the edge.
-vec2 Arrival( vec2 p )
+// Weights of the four cells around, for a cubic B-spline.
+vec4 Spline( float t )
+{
+	float s = 1.0 - t;
+	return vec4( s * s * s, 4.0 - 3.0 * t * t * ( 2.0 - t ), 4.0 - 3.0 * s * s * ( 2.0 - s ), t * t * t ) / 6.0;
+}
+
+// When the liquid gets to p, in pixels travelled; then with outline how far p is from the edge, or
+// with blob how long after the nearest vein that is; then how far p is from the edge of the shape,
+// negative outside.
+vec3 Arrival( vec2 p )
 {
 	vec2 g  = ( p - gridOrigin.xy ) / gridCells.z - 0.5;
 	ivec2 i = ivec2( floor( g ) );
 	vec2 f  = fract( g );
+	if( extrude > 0.0 )
+	{
+		// Smoother, as light shows every crease.
+		vec3 sum = vec3( 0.0 );
+		vec4 wx = Spline( f.x ), wy = Spline( f.y );
+		for( int y = 0; y < 4; ++y )
+			for( int x = 0; x < 4; ++x )
+				sum += wx[ x ] * wy[ y ] * Cell( i + ivec2( x, y ) - 1 );
+		return sum;
+	}
 	return mix( mix( Cell( i ), Cell( i + ivec2( 1, 0 ) ), f.x ),
 	            mix( Cell( i + ivec2( 0, 1 ) ), Cell( i + ivec2( 1, 1 ) ), f.x ), f.y );
 }
@@ -171,11 +207,31 @@ vec3 Voronoi( vec2 p )
 	return vec3( nearest, border );
 }
 
-// The arrival at c for every pixel of the same cell, unless c is in another part of the shape.
-float SharedArrival( vec2 c, float own, float size )
+// Arrival( c ) for every pixel of the same cell, unless c is in another part of the shape.
+vec3 SharedArrival( vec2 c, vec3 own, float size )
 {
-	float joint = Arrival( c ).x;
-	return abs( joint - own ) > 2.0 * size ? own : joint;
+	vec3 joint = Arrival( c );
+	return abs( joint.x - own.x ) > 2.0 * size ? own : joint;
+}
+
+// The least of both, rounded where they are about equal.
+float SmoothMin( float a, float b )
+{
+	float h = max( 0.4 - abs( a - b ), 0.0 ) / 0.4;
+	return min( a, b ) - h * h * 0.1;
+}
+
+// With blob, how far from its middle a tentacle reaches, in pixels. age: since its middle was
+// reached there, ahead of the end of the exploration by left. growth: pixels per unit of time.
+float Girth( float age, float left, float exploration, float growth )
+{
+	float full  = max( radius * scale * ( 0.01 + 0.24 * blobThickness * blobThickness ), 1.0 );
+	float taper = 0.35 * exploration;
+	if( age < 0.0 )
+		return age * max( full / taper, 1.0 );
+	// They thicken as they go, so they thin out towards their tips. Once they have been everywhere
+	// they grow at least at full speed, for the last ones to fill their surroundings too.
+	return full * ( 1.0 - exp( -age / taper ) ) + growth * age + max( 1.0 - growth, 0.0 ) * max( age - left, 0.0 );
 }
 
 void main()
@@ -185,8 +241,8 @@ void main()
 
 	float patchSize = max( radius * scale, 4.0 );
 	vec2 q          = pixel / patchSize;
-	vec2 place      = Arrival( pixel );
-	float arrival   = place.x;
+	vec3 place      = Arrival( pixel );
+	vec3 arrival    = place;// the same all over a cell, for the styles made of cells
 	float roughness = 0.0;// -1 to 1: how early or late the front is here
 	float reach     = 0.6 * organic;// how far that shifts the front, in patches
 	float tail      = 0.0;// pixels behind the front before a place is wholly filled
@@ -245,9 +301,33 @@ void main()
 	// The fill level goes on past 1: what trails behind the front then passes the end of the shape.
 	float swing  = min( reach * patchSize, 0.4 * travel );
 	float blur   = 1.0 + softness * radius;
-	float when   = clamp( arrival, 0.0, travel ) + swing * roughness;
-	float depth  = mix( -swing - blur, travel + swing + blur + tail, levels.x ) - when;       // how far behind the front
-	float spared = when - mix( -swing - blur - tail, travel + swing + blur, levels.y );// how far ahead of the drain
+	float spill  = dispersion * 0.8 * radius;// the furthest it goes out of the shape
+	float beyond = clamp( -arrival.z, 0.0, spill );
+	float girth  = 1e6;
+	float depth, spared;// how far behind the front, how far ahead of the drain
+	if( blob )
+	{
+		// Tentacles explore the shape and thicken on the way, until it is full. Their
+		// middle comes whole: the roughness only holds back what grows on their sides.
+		float explore = 1.2 * veins.y + 1.0;
+		float growth  = 1.2 * spreadSpeed;
+		float reached = clamp( ( arrival.x - arrival.y ) / max( veins.x, 1e-3 ), 0.0, 1.0 ) * explore;
+		float side    = clamp( arrival.y, 0.0, veins.y );
+		side += swing * ( 1.0 + roughness ) * side / ( side + 0.5 * swing + 1.0 ) + beyond;
+		// The last tentacle to start still has to fill all around it.
+		float last  = veins.y + 2.0 * swing + blur + spill;
+		float ahead = mix( -blur, explore + last + tail, levels.x );
+		float drained = mix( -blur - tail, explore + last, levels.y );
+		girth  = Girth( ahead - reached, explore - reached, explore, growth );
+		depth  = girth - side;
+		spared = side - Girth( drained - reached, explore - reached, explore, growth );
+	}
+	else
+	{
+		float when = clamp( arrival.x, 0.0, travel ) + swing * roughness + beyond;
+		depth      = mix( -swing - blur, travel + swing + blur + spill + tail, levels.x ) - when;
+		spared     = when - mix( -swing - blur - tail, travel + swing + blur + spill, levels.y );
+	}
 	bool drain   = levels.y > 0.0;
 	float cover  = levels.x >= 1.0 ? 1.0 : smoothstep( -blur, blur, depth );
 	if( drain )
@@ -265,11 +345,14 @@ void main()
 	float shine = 0.0;// towards white
 	float tint  = 0.0;// towards the accent colour
 	float solid = 0.0;// least opacity where the body is dark
+	float dome  = 1.0;// Dots: 0 at the rim of a dot, 1 at its centre
 	if( style == INK )
 	{
 		// Pigment pools in clouds, and gathers along the edge as it dries.
 		float clouds = 0.5 + 0.5 * Fractal( q * 1.2 + 2.0 * Fractal( q * 0.8 + 9.2 ) );
 		body         = mix( 1.0, clamp( 0.25 + 0.7 * clouds + 0.6 * rim, 0.0, 1.0 ), relief );
+		// It has no accent of its own: its edge takes it to glow.
+		tint = emissive * strength * rim;
 	}
 	else if( style == FROST )
 	{
@@ -349,17 +432,106 @@ void main()
 		float r     = grown * mix( 0.75, 0.3 + 0.28 * wave, strength );
 		float d     = distance( cell.xy, pixel / size );
 		cover       = clamp( ( r - d ) * size + 0.5, 0.0, 1.0 ) * step( 1e-3, grown );
+		dome        = 1.0 - d / max( r, 1e-3 );
 		tint        = strength * ( 1.0 - grown );
+	}
+
+	// How far the liquid's outer edge is: that of the shape, or further out by an uneven spill that
+	// comes loose in drops. The same in units of the rounded border that Extrude gives it.
+	bool tiled   = style >= CELLS;
+	float bevel  = max( extrude * 0.8 * radius, 2.0 );
+	float edge   = place.z;
+	float border = edge / bevel;
+	float within = 1.0;// 0 out of the liquid's outer edge
+	if( spill > 0.0 )
+	{
+		vec2 at     = tiled ? cell.xy * 3.7 : q;
+		float ragged = 0.42 + 0.9 * Fractal( at * 1.6 + 53.0 ) + 0.35 * Noise( at * 5.0 + 21.0 );
+		edge        = min( arrival.z + spill * clamp( ragged, 0.04, 1.0 ), place.z + spill );
+		border      = edge / bevel;
+		if( !tiled && edge < 0.0 )
+		{
+			float across = max( 0.22 * spill, 5.0 );
+			for( int y = -1; y <= 1; ++y )
+				for( int x = -1; x <= 1; ++x )
+				{
+					vec2 id   = floor( pixel / across ) + vec2( x, y );
+					float far = clamp( -place.z / spill, 0.0, 1.0 );
+					float r   = across * ( 0.15 + 0.55 * Hash( id + 71.0 ) ) * ( 1.0 - far ) * step( 0.45, Hash( id + 7.0 ) );
+					if( r < 1.5 )
+						continue;
+					float d   = r - distance( pixel / across, CellPoint( id ) ) * across;
+					edge      = max( edge, d );
+					border    = max( border, d / clamp( r, 1.0, bevel ) );
+				}
+		}
+		within = clamp( edge + 0.5, 0.0, 1.0 );
+		cover *= within;
+	}
+	float opaque = solid * strength;
+	if( extrude > 0.0 )
+	{
+		// A quarter of a circle from every edge up to a flat top, lit from the top left.
+		float t = tiled ? 1.0 : border;
+		if( thickness > 0.0 )
+		{
+			float band = thickness * ( 1.0 + 0.4 * organic * roughness );
+			t          = min( place.y, band - place.y ) / min( bevel, 0.5 * band );
+		}
+		if( style == CELLS )
+			t = min( t, cell.z * size / min( bevel, 0.35 * size ) );
+		else if( style == PIXEL )
+		{
+			vec2 off = abs( fract( pixel / size ) - 0.5 ) * size;
+			t        = min( t, ( 0.5 * size - max( off.x, off.y ) ) / min( bevel, 0.35 * size ) );
+		}
+		else if( style == DOTS )
+			t = min( t, dome );
+		else
+			t = SmoothMin( t, min( depth / clamp( girth, 1.0, bevel ), spared / bevel ) );
+		vec2 slope  = vec2( dFdx( t ), dFdy( t ) );
+		float flank = clamp( 1.0 - t, 0.0, 1.0 );
+		// Where two tentacles meet it may jump: that is no slope.
+		flank *= 1.0 - smoothstep( 0.15, 0.4, length( slope ) );
+		vec3 normal = vec3( -slope / max( length( slope ), 1e-6 ) * flank, sqrt( 1.0 - flank * flank ) );
+		vec3 light  = normalize( vec3( -0.5, 0.65, 0.75 ) );
+		float lit   = max( dot( normal, light ), 0.0 ) / light.z;
+		float glint = pow( max( dot( normal, normalize( light + vec3( 0.0, 0.0, 1.0 ) ) ), 0.0 ), 50.0 );
+		float volume = 1.0 - pow( 1.0 - extrude, 4.0 );
+		body *= mix( 1.0, min( 0.15 + 0.85 * lit, 1.0 ), volume );
+		shine *= mix( 1.0, min( lit, 1.0 ), volume );
+		shine  = max( shine, 0.85 * volume * glint );
+		// Its dark side hides what is under it.
+		opaque = max( opaque, volume );
 	}
 
 	if( thickness > 0.0 )
 		// Its inner edge is as uneven as the front.
-		cover *= clamp( thickness * ( 1.0 + 0.4 * organic * roughness ) - place.y + 0.5, 0.0, 1.0 );
-	if( cover <= 0.0 )
+	{
+		float band = clamp( thickness * ( 1.0 + 0.4 * organic * roughness ) - place.y + 0.5, 0.0, 1.0 );
+		within *= band;
+		cover *= band;
+	}
+	// The accent's own light: no relief darkens it, it burns white where it is strongest, and it
+	// shines a little ahead of the front.
+	float glow  = emissive * clamp( tint, 0.0, 1.0 );
+	float ahead = max( -depth, -spared );
+	float halo  = 0.0;
+	if( emissive > 0.0 && !tiled && ( levels.x < 1.0 || drain ) && ahead > 0.0 )
+	{
+		// It comes and goes with the liquid.
+		float lasting = drain ? smoothstep( 0.0, 0.05, levels.y ) * ( 1.0 - smoothstep( 0.95, 1.0, levels.y ) ) : smoothstep( 0.0, 0.05, levels.x );
+		halo          = 0.6 * emissive * strength * lasting * within * exp( -ahead / ( 0.18 * radius ) );
+	}
+	if( cover <= 0.0 && halo <= 0.0 )
 		discard;
 	vec3 rgb    = mix( mix( color.rgb, accent, clamp( tint, 0.0, 1.0 ) ), vec3( 1.0 ), clamp( shine, 0.0, 1.0 ) );
 	float value = max( body, clamp( shine, 0.0, 1.0 ) );
-	fragColor   = vec4( rgb * value, max( value, solid * strength ) ) * color.a * cover;
+	vec3 light  = rgb * value + 1.6 * glow * accent;
+	light += 0.5 * glow * glow * max( 1.6 * glow - 0.6, 0.0 );
+	light       = min( light, vec3( 1.0 ) );
+	float alpha = max( max( value, opaque ), max( light.r, max( light.g, light.b ) ) * step( 1e-3, glow ) );
+	fragColor   = ( vec4( light, alpha ) * cover + vec4( accent, 1.0 ) * halo * ( 1.0 - cover ) ) * color.a;
 }
 )";
 
@@ -369,7 +541,7 @@ SliceFill::SliceFill()
 {
 	SetFragmentShader( unusedFragmentShader );
 
-	AddSlicesFileParam();
+	AddSliceParams();
 	// Names become shader uniforms, so the spaced versions are display names only.
 	AddParam( mode = ParamOption::Create( "Mode", { { "Each Slice", (float)MODE_EACH }, { "Merge", (float)MODE_MERGE } } ) );
 	AddParam( Param::Create( "OriginX", 0.5f ) );
@@ -395,7 +567,15 @@ SliceFill::SliceFill()
 	AddParam( Param::Create( "Accent_saturation", FF_TYPE_SATURATION, 1.0f ) );
 	AddParam( Param::Create( "Accent_brightness", FF_TYPE_BRIGHTNESS, 1.0f ) );
 	AddParam( Param::Create( "Accent_alpha", FF_TYPE_ALPHA, 1.0f ) );
-	AddSelectionParams();
+	// Added in 1.1: after the others, which keep their place.
+	AddParam( spread = ParamOption::Create( "Spread", { { "Flow", (float)SPREAD_FLOW }, { "Blob", (float)SPREAD_BLOB } } ) );
+	AddParam( ParamRange::Create( "BlobThickness", 0.8f, { 0.0f, 1.0f } ) );
+	SetParamDisplayName( (unsigned int)params.size() - 1, "Blob Thickness", false );
+	AddParam( ParamRange::Create( "SpreadSpeed", 0.5f, { 0.0f, 1.0f } ) );
+	SetParamDisplayName( (unsigned int)params.size() - 1, "Spread Speed", false );
+	AddParam( ParamRange::Create( "Dispersion", 0.0f, { 0.0f, 1.0f } ) );
+	AddParam( ParamRange::Create( "Extrude", 0.0f, { 0.0f, 1.0f } ) );
+	AddParam( ParamRange::Create( "Emissive", 0.0f, { 0.0f, 1.0f } ) );
 }
 
 FFResult SliceFill::Init()
@@ -414,10 +594,13 @@ void SliceFill::Update()
 	float y       = GetParam( "OriginY" )->GetValue();
 	float organic = GetParam( "Organic" )->GetValue();
 	float scale   = GetParam( "Scale" )->GetValue();
+	float way     = spread->GetRealValue();
 	bool line     = outline->GetValue() > 0.5f;
 
+	bool surround = surrounded || GetParam( "Dispersion" )->GetValue() > 0.0f || GetParam( "Extrude" )->GetValue() > 0.0f;
+
 	bool collect = changed || line != builtOutline || modeNow != builtMode || currentViewport.width != builtWidth || currentViewport.height != builtHeight;
-	bool pour    = collect || x != builtX || y != builtY || organic != builtOrganic || scale != builtScale;
+	bool pour    = collect || x != builtX || y != builtY || organic != builtOrganic || scale != builtScale || way != builtSpread || surround != surrounded;
 	builtWidth   = currentViewport.width;
 	builtHeight  = currentViewport.height;
 	builtMode    = modeNow;
@@ -425,6 +608,8 @@ void SliceFill::Update()
 	builtY       = y;
 	builtOrganic = organic;
 	builtScale   = scale;
+	builtSpread  = way;
+	surrounded   = surround;
 	builtOutline = line;
 	if( collect )
 		CollectPools();
@@ -446,11 +631,9 @@ void SliceFill::CollectPools()
 	std::set< std::vector< int > > known;
 	for( const PresetScreen& screen : preset.screens )
 	{
-		if( !IsSelected( screen ) )
-			continue;
 		for( const PresetSlice& slice : screen.slices )
 		{
-			if( !IsSelected( screen, slice ) || slice.contours.empty() )
+			if( slice.contours.empty() )
 				continue;
 			Pool pool;
 			std::vector< int > key;
@@ -465,6 +648,7 @@ void SliceFill::CollectPools()
 			if( !known.insert( key ).second )
 				continue;
 			pool.triangles = InPixels( slice.triangles );
+			pool.bridge    = slice.group || builtMode == (float)MODE_MERGE ? NEIGHBOUR_GAP : 0.0f;
 			if( builtMode == (float)MODE_MERGE && !pools.empty() )
 			{
 				Pool& all = pools.front();
@@ -489,12 +673,11 @@ void SliceFill::CollectPools()
 		area += ( pool.high.x - pool.low.x ) * ( pool.high.y - pool.low.y );
 	}
 	float cell = std::max( std::sqrt( area / CELL_BUDGET ), 1.0f );
-	float bridge = builtMode == (float)MODE_MERGE ? NEIGHBOUR_GAP : 0.0f;
 	for( Pool& pool : pools )
 	{
-		pool.grid = flood::Rasterise( pool.triangles, cell, bridge );
+		pool.grid = flood::Rasterise( pool.triangles, cell, pool.bridge );
 		if( builtOutline )
-			flood::KeepOutline( pool.grid, pool.triangles, pool.edges, bridge );
+			flood::KeepOutline( pool.grid, pool.triangles, pool.edges, pool.bridge );
 	}
 }
 
@@ -504,38 +687,51 @@ void SliceFill::PourPools()
 		glDeleteTextures( 1, &arrivalTexture );
 	arrivalTexture = 0;
 	vertexCount    = 0;
+	marginCount    = 0;
 	if( pools.empty() )
 		return;
 
 	Point origin{ builtX * (float)builtWidth, builtY * (float)builtHeight };
-	std::vector< float > texels;
+	std::vector< float > texels, vertices, margins;
 	for( Pool& pool : pools )
 	{
 		// Each Slice: the origin is a place in the slice's own bounding box.
 		Point source = builtMode == (float)MODE_MERGE ? origin
 		                                              : Point{ pool.low.x + builtX * ( pool.high.x - pool.low.x ), pool.low.y + builtY * ( pool.high.y - pool.low.y ) };
-		flood::Pour( pool.grid, source, builtOrganic, builtScale );
-		pool.firstTexel = (int)( texels.size() / 2 );
-		for( size_t i = 0; i < pool.grid.arrival.size(); ++i )
-			texels.insert( texels.end(), { pool.grid.arrival[ i ], builtOutline ? pool.grid.distance[ i ] : 0.0f } );
+		flood::Pour( pool.grid, source, builtOrganic, builtScale, builtSpread == (float)SPREAD_BLOB );
+		flood::Grid around;
+		if( surrounded )
+			around = flood::Surround( pool.grid, pool.triangles, pool.edges, pool.bridge, LARGEST_SPILL * pool.grid.radius,
+			                          Point{ 0.0f, 0.0f }, Point{ (float)builtWidth, (float)builtHeight } );
+		const flood::Grid& wide = surrounded ? around : pool.grid;
+		float firstTexel = (float)( texels.size() / 4 );
+		for( size_t i = 0; i < wide.arrival.size(); ++i )
+			texels.insert( texels.end(), { wide.arrival[ i ], builtOutline ? wide.distance[ i ] : wide.lag.empty() ? 0.0f : wide.lag[ i ],
+			                               surrounded ? wide.border[ i ] : 0.0f, 0.0f } );
+		auto Vertex = [ & ]( std::vector< float >& to, float x, float y ) {
+			to.insert( to.end(), { x, y, wide.x0, wide.y0, firstTexel, (float)wide.cols, (float)wide.rows, wide.cell,
+			                       wide.length, wide.radius, wide.exploring, wide.longestLag } );
+		};
+		for( size_t i = 0; i + 1 < pool.triangles.size(); i += 2 )
+			Vertex( vertices, pool.triangles[ i ], pool.triangles[ i + 1 ] );
+		float x1 = wide.x0 + (float)wide.cols * wide.cell, y1 = wide.y0 + (float)wide.rows * wide.cell;
+		for( Point p : { Point{ wide.x0, wide.y0 }, Point{ x1, wide.y0 }, Point{ x1, y1 }, Point{ wide.x0, wide.y0 }, Point{ x1, y1 }, Point{ wide.x0, y1 } } )
+			Vertex( margins, p.x, p.y );
 	}
-	int rows = (int)( ( texels.size() / 2 + TEXELS_PER_ROW - 1 ) / TEXELS_PER_ROW );
-	texels.resize( (size_t)rows * TEXELS_PER_ROW * 2, 0.0f );
+	int rows = (int)( ( texels.size() / 4 + TEXELS_PER_ROW - 1 ) / TEXELS_PER_ROW );
+	texels.resize( (size_t)rows * TEXELS_PER_ROW * 4, 0.0f );
 	glGenTextures( 1, &arrivalTexture );
 	{
 		Scoped2DTextureBinding textureBinding( arrivalTexture );
 		// texelFetch only, but the texture must still be complete: no mipmaps.
 		glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 		glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
-		glTexImage2D( GL_TEXTURE_2D, 0, GL_RG32F, TEXELS_PER_ROW, rows, 0, GL_RG, GL_FLOAT, texels.data() );
+		glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA32F, TEXELS_PER_ROW, rows, 0, GL_RGBA, GL_FLOAT, texels.data() );
 	}
 
-	std::vector< float > vertices;
-	for( const Pool& pool : pools )
-		for( size_t i = 0; i + 1 < pool.triangles.size(); i += 2 )
-			vertices.insert( vertices.end(), { pool.triangles[ i ], pool.triangles[ i + 1 ], pool.grid.x0, pool.grid.y0, (float)pool.firstTexel,
-			                                   (float)pool.grid.cols, (float)pool.grid.rows, pool.grid.cell, pool.grid.length, pool.grid.radius } );
 	vertexCount = (GLsizei)( vertices.size() / VERTEX_FLOATS );
+	marginCount = (GLsizei)( margins.size() / VERTEX_FLOATS );
+	vertices.insert( vertices.end(), margins.begin(), margins.end() );
 	if( vao == 0 )
 	{
 		glGenVertexArrays( 1, &vao );
@@ -544,7 +740,7 @@ void SliceFill::PourPools()
 	ScopedVAOBinding vaoBinding( vao );
 	ScopedVBOBinding vboBinding( vbo );
 	glBufferData( GL_ARRAY_BUFFER, vertices.size() * sizeof( float ), vertices.data(), GL_DYNAMIC_DRAW );
-	const int sizes[] = { 2, 3, 3, 2 };
+	const int sizes[] = { 2, 3, 3, 4 };
 	size_t offset     = 0;
 	for( GLuint i = 0; i < 4; ++i )
 	{
@@ -593,6 +789,8 @@ FFResult SliceFill::Render( ProcessOpenGLStruct* )
 	Rgb( "Color", rgb );
 	Rgb( "Accent", accent );
 
+	float spill     = GetParam( "Dispersion" )->GetValue();
+	GLsizei toDraw  = vertexCount + ( spill > 0.0f ? marginCount : 0 );
 	ScopedShaderBinding shaderBinding( fillShader.GetGLID() );
 	ScopedSamplerActivation activateSampler0( 0 );
 	Scoped2DTextureBinding arrivalBinding( arrivalTexture );
@@ -601,7 +799,13 @@ FFResult SliceFill::Render( ProcessOpenGLStruct* )
 	fillShader.Set( "color", rgb[ 0 ], rgb[ 1 ], rgb[ 2 ], GetParam( "Color_alpha" )->GetValue() );
 	fillShader.Set( "organic", builtOrganic );
 	fillShader.Set( "scale", builtScale );
+	fillShader.Set( "blob", builtSpread == (float)SPREAD_BLOB && !builtOutline ? 1 : 0 );
 	fillShader.Set( "thickness", builtOutline ? GetParam( "Thickness" )->GetValue() : 0.0f );
+	fillShader.Set( "blobThickness", GetParam( "BlobThickness" )->GetValue() );
+	fillShader.Set( "spreadSpeed", GetParam( "SpreadSpeed" )->GetValue() );
+	fillShader.Set( "dispersion", spill );
+	fillShader.Set( "extrude", GetParam( "Extrude" )->GetValue() );
+	fillShader.Set( "emissive", GetParam( "Emissive" )->GetValue() );
 	fillShader.Set( "softness", GetParam( "Softness" )->GetValue() );
 	fillShader.Set( "relief", GetParam( "Relief" )->GetValue() );
 	fillShader.Set( "seconds", timeNow );
@@ -620,12 +824,12 @@ FFResult SliceFill::Render( ProcessOpenGLStruct* )
 		// Only after such a refill does something still trail behind its front.
 		bool refilled = animation->GetRealValue() == (float)ANIMATION_FILL_DRAIN;
 		fillShader.Set( "levels", refilled ? 1.0f + phase / duration : 100.0f, std::min( filled, 1.0f ) );
-		glDrawArrays( GL_TRIANGLES, 0, vertexCount );
+		glDrawArrays( GL_TRIANGLES, 0, toDraw );
 		filled  = drained;
 		drained = 0.0f;
 	}
 	fillShader.Set( "levels", filled, drained );
-	glDrawArrays( GL_TRIANGLES, 0, vertexCount );
+	glDrawArrays( GL_TRIANGLES, 0, toDraw );
 	glBlendEquation( GL_FUNC_ADD );
 	glDisable( GL_BLEND );
 	return FF_SUCCESS;

@@ -312,11 +312,14 @@ bool LoadPreset( const std::string& utf8Path, Preset& preset, std::string& error
 		return false;
 	}
 
+	preset.width  = width;
+	preset.height = height;
 	unsigned int seed = 0;
 	for( pugi::xml_node screenNode : setup.child( "screens" ).children( "Screen" ) )
 	{
 		PresetScreen screen;
 		screen.name = screenNode.attribute( "name" ).as_string();
+		screen.id   = screenNode.attribute( "uniqueId" ).as_string();
 
 		// The output device (virtual or a real display) carries the screen's resolution.
 		pugi::xml_node device = screenNode.child( "OutputDevice" ).first_child();
@@ -343,7 +346,9 @@ bool LoadPreset( const std::string& utf8Path, Preset& preset, std::string& error
 				Triangulate( *outer, width, height, triangles );
 
 			PresetSlice slice;
-			slice.family = SliceFamily( ParamValue( layer, "Common", "Name" ).as_string() );
+			slice.name   = ParamValue( layer, "Common", "Name" ).as_string();
+			slice.id     = layer.attribute( "uniqueId" ).as_string();
+			slice.family = SliceFamily( slice.name );
 			if( BuildSlice( triangles, seed++, slice ) )
 			{
 				BuildMesh( layer, area, triangles, sizes, slice );
@@ -364,6 +369,46 @@ std::string SliceFamily( const std::string& name )
 		return name;// only digits, or no trailing number
 	size_t end = name.find_last_not_of( " _-.", lastNonDigit );
 	return end == std::string::npos ? name : name.substr( 0, end + 1 );
+}
+
+PresetSlice MergeSlices( const Preset& preset, const std::vector< const PresetSlice* >& slices, const std::string& name, unsigned int seed )
+{
+	using namespace Clipper2Lib;
+	PresetSlice merged;
+	merged.name = merged.family = name;
+	merged.group                = true;
+
+	PathsD area;
+	for( const PresetSlice* slice : slices )
+	{
+		// In pixels, y down, as in the file: Triangulate and AppendContours turn it back up.
+		PathsD rings;
+		for( const std::vector< float >& contour : slice->contours )
+		{
+			PathD ring;
+			for( size_t i = 0; i + 1 < contour.size(); i += 2 )
+				ring.push_back( { contour[ i ] * preset.width, ( 1.0 - contour[ i + 1 ] ) * preset.height } );
+			rings.push_back( std::move( ring ) );
+		}
+		// Each slice's rings are its outers and holes: made one area before joining the others.
+		PathsD shape = Union( rings, FillRule::EvenOdd );
+		area.insert( area.end(), shape.begin(), shape.end() );
+	}
+	// Neighbours rarely share their border exactly: grown then shrunk back, the gaps are gone.
+	const double GAP = 3.0;// in pixels, the widest closed
+	area = InflatePaths( Union( area, FillRule::NonZero ), GAP / 2.0, JoinType::Miter, EndType::Polygon );
+	area = InflatePaths( area, -GAP / 2.0, JoinType::Miter, EndType::Polygon );
+	PolyTreeD tree;
+	BooleanOp( ClipType::Union, FillRule::NonZero, area, {}, tree );
+
+	std::vector< Triangle > triangles;
+	for( const auto& outer : tree )
+	{
+		Triangulate( *outer, preset.width, preset.height, triangles );
+		AppendContours( *outer, preset.width, preset.height, merged );
+	}
+	BuildSlice( triangles, seed, merged );
+	return merged;
 }
 
 void AppendSlice( const PresetSlice& slice, SliceGeometry& geometry )

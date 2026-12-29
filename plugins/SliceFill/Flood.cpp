@@ -10,6 +10,10 @@ namespace
 const float FAR_AWAY = 1e30f;
 // Time to cross a pixel of void, against 1 for a pixel of the shape.
 const float LEAP_COST = 0.5f;
+// Time to cross a pixel along the thinnest veins, and how far apart the places they look for are, against
+// the radius of the shape.
+const float VEIN_COST    = 0.25f;
+const float VEIN_SPACING = 0.42f;
 
 float Lattice( int x, int y )
 {
@@ -161,6 +165,272 @@ flood::Point NearestOnSegment( const float* s, float px, float py )
 	return { s[ 0 ] + abx * t, s[ 1 ] + aby * t };
 }
 
+// The edges without the borders between merged slices: those with the shape on both sides, across a
+// gap up to bridge wide.
+std::vector< float > OuterEdges( const Mask& mask, const std::vector< float >& edges, float bridge )
+{
+	std::vector< float > kept = edges;
+	if( bridge > 0.0f )
+	{
+		// Cut in short pieces: a neighbour may share only a part of an edge.
+		kept.clear();
+		for( size_t i = 0; i + 3 < edges.size(); i += 4 )
+		{
+			float dx = edges[ i + 2 ] - edges[ i ], dy = edges[ i + 3 ] - edges[ i + 1 ];
+			float length = std::hypot( dx, dy );
+			if( length <= 0.0f )
+				continue;
+			int pieces = (int)std::ceil( length / bridge );
+			for( int k = 0; k < pieces; ++k )
+			{
+				float s = (float)k / (float)pieces, e = (float)( k + 1 ) / (float)pieces;
+				float mx = edges[ i ] + dx * 0.5f * ( s + e ), my = edges[ i + 1 ] + dy * 0.5f * ( s + e );
+				bool left = false, right = false;
+				for( float d = 1.0f; d <= bridge; d += 1.0f )
+				{
+					float nx = -dy / length * d, ny = dx / length * d;
+					left  = left || mask.At( mx + nx, my + ny );
+					right = right || mask.At( mx - nx, my - ny );
+				}
+				if( !left || !right )
+					kept.insert( kept.end(), { edges[ i ] + dx * s, edges[ i + 1 ] + dy * s, edges[ i ] + dx * e, edges[ i + 1 ] + dy * e } );
+			}
+		}
+	}
+	return kept;
+}
+
+// For each cell of the grid, its nearest point on the edges and the distance to it, in pixels.
+void NearestEdges( const flood::Grid& grid, const std::vector< float >& kept, std::vector< float >& distance, std::vector< flood::Point >& foot )
+{
+	// The nearest edge of each cell: known on the edges, then handed from cell to cell.
+	const int w = grid.cols, h = grid.rows;
+	const size_t size = (size_t)w * h;
+	auto Centre = [ & ]( int x, int y ) { return flood::Point{ grid.x0 + ( (float)x + 0.5f ) * grid.cell, grid.y0 + ( (float)y + 0.5f ) * grid.cell }; };
+	std::vector< int > nearest( size, -1 );
+	distance.assign( size, FAR_AWAY );
+	foot.assign( size, flood::Point{ 0.0f, 0.0f } );
+	auto Try = [ & ]( int x, int y, int edge ) {
+		if( edge < 0 )
+			return;
+		size_t i = (size_t)y * w + x;
+		if( nearest[ i ] == edge )
+			return;
+		flood::Point c = Centre( x, y ), f = NearestOnSegment( &kept[ (size_t)edge * 4 ], c.x, c.y );
+		float d = std::hypot( c.x - f.x, c.y - f.y );
+		if( d < distance[ i ] )
+		{
+			distance[ i ] = d;
+			foot[ i ]     = f;
+			nearest[ i ]       = edge;
+		}
+	};
+	for( size_t e = 0; e + 3 < kept.size(); e += 4 )
+	{
+		const float* s = &kept[ e ];
+		int steps      = (int)( std::hypot( s[ 2 ] - s[ 0 ], s[ 3 ] - s[ 1 ] ) / ( 0.5f * grid.cell ) ) + 1;
+		for( int k = 0; k <= steps; ++k )
+		{
+			float t = (float)k / (float)steps;
+			int x   = std::clamp( (int)( ( s[ 0 ] + ( s[ 2 ] - s[ 0 ] ) * t - grid.x0 ) / grid.cell ), 0, w - 1 );
+			int y   = std::clamp( (int)( ( s[ 1 ] + ( s[ 3 ] - s[ 1 ] ) * t - grid.y0 ) / grid.cell ), 0, h - 1 );
+			Try( x, y, (int)( e / 4 ) );
+		}
+	}
+	auto From = [ & ]( int x, int y, int dx, int dy ) {
+		if( x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h )
+			Try( x, y, nearest[ (size_t)( y + dy ) * w + x + dx ] );
+	};
+	for( int pass = 0; pass < 2; ++pass )
+	{
+		for( int y = 0; y < h; ++y )
+		{
+			for( int x = 0; x < w; ++x )
+				From( x, y, -1, 0 ), From( x, y, -1, -1 ), From( x, y, 0, -1 ), From( x, y, 1, -1 );
+			for( int x = w - 1; x >= 0; --x )
+				From( x, y, 1, 0 );
+		}
+		for( int y = h - 1; y >= 0; --y )
+		{
+			for( int x = w - 1; x >= 0; --x )
+				From( x, y, 1, 0 ), From( x, y, 1, 1 ), From( x, y, 0, 1 ), From( x, y, -1, 1 );
+			for( int x = 0; x < w; ++x )
+				From( x, y, -1, 0 );
+		}
+	}
+}
+
+// Fast marching: cells are settled in the order the liquid reaches them. Fills arrival and length.
+// cost: time to cross each cell. away: from the source to each inside cell, in pixels.
+// veins: which cells are veins, to fill lag too; or empty.
+void March( flood::Grid& grid, const std::vector< float >& cost, const std::vector< float >& away, const std::vector< int >& part, int parts, const std::vector< char >& veins )
+{
+	const int w = grid.cols, h = grid.rows;
+	const size_t size = grid.inside.size();
+	grid.arrival.assign( size, FAR_AWAY );
+	grid.lag.assign( veins.size(), 0.0f );
+	using Entry = std::pair< float, int >;
+	std::priority_queue< Entry, std::vector< Entry >, std::greater< Entry > > front;
+	std::vector< char > settled( size, 0 );
+	std::vector< char > entered( parts, 0 );
+	// From a source in the void, the liquid comes as a circle around it: it enters every part of
+	// the shape that is about as near as the nearest, so that it starts on all sides of the source.
+	const size_t closest = std::min_element( away.begin(), away.end() ) - away.begin();
+	const float nearest  = away[ closest ];
+	const float reach    = nearest > grid.cell ? 1.25f * nearest + 2.0f * grid.cell : nearest;
+	for( size_t i = 0; i < size; ++i )
+		if( away[ i ] <= reach )
+		{
+			grid.arrival[ i ]    = away[ i ] - nearest;
+			entered[ part[ i ] ] = 1;
+			front.push( { grid.arrival[ i ], (int)i } );
+		}
+	grid.length = grid.cell;
+	while( !front.empty() )
+	{
+		Entry top = front.top();
+		front.pop();
+		int i = top.second;
+		if( settled[ i ] )
+			continue;
+		settled[ i ] = 1;
+		if( grid.inside[ i ] )
+			grid.length = std::max( grid.length, top.first );
+
+		// When cell n is reached, from its settled neighbours. Inside, those of the void do not count.
+		auto Settled = [ & ]( int x, int y, bool inside ) {
+			if( x < 0 || y < 0 || x >= w || y >= h )
+				return FAR_AWAY;
+			size_t k = (size_t)y * w + x;
+			return settled[ k ] && ( !inside || grid.inside[ k ] ) ? grid.arrival[ k ] : FAR_AWAY;
+		};
+		auto Reach = [ & ]( int x, int y ) {
+			if( x < 0 || y < 0 || x >= w || y >= h )
+				return;
+			int n = y * w + x;
+			if( settled[ n ] )
+				return;
+			bool inside = grid.inside[ n ] != 0;
+			float t;
+			if( inside && !grid.inside[ i ] )
+			{
+				// Landing on another part of the shape, only once: it then fills from there.
+				if( entered[ part[ n ] ] )
+					return;
+				entered[ part[ n ] ] = 1;
+				t                    = top.first + cost[ n ];
+			}
+			else
+			{
+				float a = std::min( Settled( x - 1, y, inside ), Settled( x + 1, y, inside ) );
+				float b = std::min( Settled( x, y - 1, inside ), Settled( x, y + 1, inside ) );
+				float c = cost[ n ];
+				t       = std::abs( a - b ) >= c ? std::min( a, b ) + c
+				                                 : 0.5f * ( a + b + std::sqrt( 2.0f * c * c - ( a - b ) * ( a - b ) ) );
+			}
+			if( t < grid.arrival[ n ] )
+			{
+				grid.arrival[ n ] = t;
+				front.push( { t, n } );
+			}
+		};
+		int x = i % w, y = i / w;
+		if( !veins.empty() && grid.inside[ i ] && !veins[ i ] )
+		{
+			// As late as the neighbour the liquid came from, and the time from there.
+			int from = i;
+			for( int n : { x > 0 ? i - 1 : i, x + 1 < w ? i + 1 : i, y > 0 ? i - w : i, y + 1 < h ? i + w : i } )
+				if( settled[ n ] && grid.inside[ n ] && grid.arrival[ n ] < grid.arrival[ from ] )
+					from = n;
+			grid.lag[ i ] = grid.lag[ from ] + grid.arrival[ i ] - grid.arrival[ from ];
+		}
+		Reach( x - 1, y );
+		Reach( x + 1, y );
+		Reach( x, y - 1 );
+		Reach( x, y + 1 );
+	}
+}
+
+// Lowers the cost along veins that look for their way through the shape, as a slime mould does: the
+// quickest paths, over uneven ground, from the source to places scattered all over the shape. They
+// share their beginnings, so they branch. The liquid runs along them and thickens from there.
+// Returns which cells are veins.
+std::vector< char > GrowVeins( const flood::Grid& grid, const std::vector< float >& wall, std::vector< float >& cost, const std::vector< float >& away,
+                             const std::vector< int >& part, int parts, float organic, float scale )
+{
+	const int w = grid.cols, h = grid.rows;
+	const size_t size  = grid.inside.size();
+	const float spacing = std::max( grid.radius * scale * VEIN_SPACING, 8.0f * grid.cell );
+	flood::Grid ground  = grid;
+	std::vector< float > effort( cost );
+	for( int y = 0; y < h; ++y )
+		for( int x = 0; x < w; ++x )
+		{
+			size_t i = (size_t)y * w + x;
+			if( !grid.inside[ i ] )
+				continue;
+			float px = ( grid.x0 + (float)x * grid.cell ) / spacing, py = ( grid.y0 + (float)y * grid.cell ) / spacing;
+			float n  = 0.6f * Noise( px * 1.3f + 71.0f, py * 1.3f + 13.0f ) + 0.4f * Noise( px * 3.1f + 5.0f, py * 3.1f + 47.0f );
+			// Along the walls the going is hard: veins keep to the middle.
+			float hug   = std::max( 1.0f - wall[ i ] / ( 0.35f * grid.radius ), 0.0f );
+			effort[ i ] = grid.cell * std::exp( ( 1.0f + 2.0f * organic ) * n + 1.5f * hug );
+		}
+	March( ground, effort, away, part, parts, {} );
+
+	// How many paths go through each cell, followed back from each place to the source.
+	std::vector< int > flow( size, 0 );
+	for( int gy = 0; (float)gy * spacing < (float)h * grid.cell; ++gy )
+		for( int gx = 0; (float)gx * spacing < (float)w * grid.cell; ++gx )
+		{
+			int x = (int)( ( (float)gx + 0.5f + 0.45f * Lattice( gx + 101, gy + 7 ) ) * spacing / grid.cell );
+			int y = (int)( ( (float)gy + 0.5f + 0.45f * Lattice( gx + 11, gy + 211 ) ) * spacing / grid.cell );
+			if( x >= w || y >= h || !grid.inside[ (size_t)y * w + x ] )
+				continue;
+			while( true )
+			{
+				size_t i = (size_t)y * w + x;
+				++flow[ i ];
+				int bx = x, by = y;
+				float best = 0.0f;
+				bool within = false;// whether the best is in the shape: the void only when leaping, not to go along a wall
+				for( int dy = -1; dy <= 1; ++dy )
+					for( int dx = -1; dx <= 1; ++dx )
+					{
+						if( x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h || ( dx == 0 && dy == 0 ) )
+							continue;
+						// The steepest way down.
+						float drop = ( ground.arrival[ i ] - ground.arrival[ (size_t)( y + dy ) * w + x + dx ] ) / ( dx != 0 && dy != 0 ? 1.41421356f : 1.0f );
+						bool in    = grid.inside[ (size_t)( y + dy ) * w + x + dx ] != 0;
+						bool rather = grid.inside[ i ] && in != within ? in : drop > best;
+						if( drop > 0.0f && rather )
+							best = drop, bx = x + dx, by = y + dy, within = in;
+					}
+				if( best <= 0.0f )
+					break;
+				x = bx;
+				y = by;
+			}
+		}
+	std::vector< char > veins( size, 0 );
+	for( int y = 0; y < h; ++y )
+		for( int x = 0; x < w; ++x )
+		{
+			// A cell wider on each side: the liquid does not cross corners.
+			int paths = 0;
+			for( int ny = std::max( y - 1, 0 ); ny <= std::min( y + 1, h - 1 ); ++ny )
+				for( int nx = std::max( x - 1, 0 ); nx <= std::min( x + 1, w - 1 ); ++nx )
+					paths = std::max( paths, flow[ (size_t)ny * w + nx ] );
+			size_t i = (size_t)y * w + x;
+			// The more paths share a vein, the faster it carries.
+			if( paths > 0 && grid.inside[ i ] )
+			{
+				veins[ i ] = 1;
+				cost[ i ]  = std::min( cost[ i ], grid.cell * VEIN_COST / std::min( std::pow( (float)paths, 0.25f ), 2.5f ) );
+			}
+		}
+	return veins;
+}
+
 }//End anonymous namespace
 
 flood::Grid flood::Rasterise( const std::vector< float >& triangles, float cell, float bridge )
@@ -232,88 +502,8 @@ void flood::KeepOutline( Grid& grid, const std::vector< float >& triangles, cons
 {
 	const int w = grid.cols, h = grid.rows;
 	const Mask mask = PixelMask( grid, triangles );
-	std::vector< float > kept = edges;
-	if( bridge > 0.0f )
-	{
-		// Cut in short pieces: a neighbour may share only a part of an edge.
-		kept.clear();
-		for( size_t i = 0; i + 3 < edges.size(); i += 4 )
-		{
-			float dx = edges[ i + 2 ] - edges[ i ], dy = edges[ i + 3 ] - edges[ i + 1 ];
-			float length = std::hypot( dx, dy );
-			if( length <= 0.0f )
-				continue;
-			int pieces = (int)std::ceil( length / bridge );
-			for( int k = 0; k < pieces; ++k )
-			{
-				float s = (float)k / (float)pieces, e = (float)( k + 1 ) / (float)pieces;
-				float mx = edges[ i ] + dx * 0.5f * ( s + e ), my = edges[ i + 1 ] + dy * 0.5f * ( s + e );
-				bool left = false, right = false;
-				for( float d = 1.0f; d <= bridge; d += 1.0f )
-				{
-					float nx = -dy / length * d, ny = dx / length * d;
-					left  = left || mask.At( mx + nx, my + ny );
-					right = right || mask.At( mx - nx, my - ny );
-				}
-				if( !left || !right )
-					kept.insert( kept.end(), { edges[ i ] + dx * s, edges[ i + 1 ] + dy * s, edges[ i ] + dx * e, edges[ i + 1 ] + dy * e } );
-			}
-		}
-	}
-
-	// The nearest edge of each cell: known on the edges, then handed from cell to cell.
+	NearestEdges( grid, OuterEdges( mask, edges, bridge ), grid.distance, grid.foot );
 	auto Centre = [ & ]( int x, int y ) { return Point{ grid.x0 + ( (float)x + 0.5f ) * grid.cell, grid.y0 + ( (float)y + 0.5f ) * grid.cell }; };
-	std::vector< int > nearest( grid.inside.size(), -1 );
-	grid.distance.assign( grid.inside.size(), FAR_AWAY );
-	grid.foot.assign( grid.inside.size(), Point{ 0.0f, 0.0f } );
-	auto Try = [ & ]( int x, int y, int edge ) {
-		if( edge < 0 )
-			return;
-		size_t i = (size_t)y * w + x;
-		if( nearest[ i ] == edge )
-			return;
-		Point c = Centre( x, y ), f = NearestOnSegment( &kept[ (size_t)edge * 4 ], c.x, c.y );
-		float d = std::hypot( c.x - f.x, c.y - f.y );
-		if( d < grid.distance[ i ] )
-		{
-			grid.distance[ i ] = d;
-			grid.foot[ i ]     = f;
-			nearest[ i ]       = edge;
-		}
-	};
-	for( size_t e = 0; e + 3 < kept.size(); e += 4 )
-	{
-		const float* s = &kept[ e ];
-		int steps      = (int)( std::hypot( s[ 2 ] - s[ 0 ], s[ 3 ] - s[ 1 ] ) / ( 0.5f * grid.cell ) ) + 1;
-		for( int k = 0; k <= steps; ++k )
-		{
-			float t = (float)k / (float)steps;
-			int x   = std::clamp( (int)( ( s[ 0 ] + ( s[ 2 ] - s[ 0 ] ) * t - grid.x0 ) / grid.cell ), 0, w - 1 );
-			int y   = std::clamp( (int)( ( s[ 1 ] + ( s[ 3 ] - s[ 1 ] ) * t - grid.y0 ) / grid.cell ), 0, h - 1 );
-			Try( x, y, (int)( e / 4 ) );
-		}
-	}
-	auto From = [ & ]( int x, int y, int dx, int dy ) {
-		if( x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h )
-			Try( x, y, nearest[ (size_t)( y + dy ) * w + x + dx ] );
-	};
-	for( int pass = 0; pass < 2; ++pass )
-	{
-		for( int y = 0; y < h; ++y )
-		{
-			for( int x = 0; x < w; ++x )
-				From( x, y, -1, 0 ), From( x, y, -1, -1 ), From( x, y, 0, -1 ), From( x, y, 1, -1 );
-			for( int x = w - 1; x >= 0; --x )
-				From( x, y, 1, 0 );
-		}
-		for( int y = h - 1; y >= 0; --y )
-		{
-			for( int x = w - 1; x >= 0; --x )
-				From( x, y, 1, 0 ), From( x, y, 1, 1 ), From( x, y, 0, 1 ), From( x, y, -1, 1 );
-			for( int x = 0; x < w; ++x )
-				From( x, y, -1, 0 );
-		}
-	}
 
 	grid.radius = grid.cell;
 	for( int y = 0; y < h; ++y )
@@ -333,8 +523,7 @@ void flood::KeepOutline( Grid& grid, const std::vector< float >& triangles, cons
 		}
 }
 
-// Fast marching: cells are settled in the order the liquid reaches them.
-void flood::Pour( Grid& grid, Point source, float organic, float scale )
+void flood::Pour( Grid& grid, Point source, float organic, float scale, bool blob )
 {
 	const int w = grid.cols, h = grid.rows;
 	const size_t size = grid.inside.size();
@@ -368,77 +557,22 @@ void flood::Pour( Grid& grid, Point source, float organic, float scale )
 			cost[ i ]  = grid.cell * std::exp( -1.6f * organic * n ) / ( 1.0f - 0.5f * organic * drag );
 		}
 
-	using Entry = std::pair< float, int >;
-	std::priority_queue< Entry, std::vector< Entry >, std::greater< Entry > > front;
-	std::vector< char > settled( size, 0 );
-	std::vector< char > entered( parts, 0 );
-	// From a source in the void, the liquid comes as a circle around it: it enters every part of
-	// the shape that is about as near as the nearest, so that it starts on all sides of the source.
-	const size_t closest = std::min_element( away.begin(), away.end() ) - away.begin();
-	const float nearest  = away[ closest ];
-	const float reach    = nearest > grid.cell ? 1.25f * nearest + 2.0f * grid.cell : nearest;
-	for( size_t i = 0; i < size; ++i )
-		if( away[ i ] <= reach )
-		{
-			grid.arrival[ i ]    = away[ i ] - nearest;
-			entered[ part[ i ] ] = 1;
-			front.push( { grid.arrival[ i ], (int)i } );
-		}
-	grid.length = grid.cell;
-	while( !front.empty() )
-	{
-		Entry top = front.top();
-		front.pop();
-		int i = top.second;
-		if( settled[ i ] )
-			continue;
-		settled[ i ] = 1;
+	std::vector< char > veins;
+	if( blob && !outline )
+		veins = GrowVeins( grid, wall, cost, away, part, parts, organic, scale );
+	if( !veins.empty() )
+		// Leaps keep pace with the veins.
+		for( size_t i = 0; i < size; ++i )
+			if( !grid.inside[ i ] )
+				cost[ i ] = grid.cell * VEIN_COST;
+	March( grid, cost, away, part, parts, veins );
+	grid.exploring = grid.longestLag = 0.0f;
+	for( size_t i = 0; i < grid.lag.size(); ++i )
 		if( grid.inside[ i ] )
-			grid.length = std::max( grid.length, top.first );
-
-		// When cell n is reached, from its settled neighbours. Inside, those of the void do not count.
-		auto Settled = [ & ]( int x, int y, bool inside ) {
-			if( x < 0 || y < 0 || x >= w || y >= h )
-				return FAR_AWAY;
-			size_t k = (size_t)y * w + x;
-			return settled[ k ] && ( !inside || grid.inside[ k ] ) ? grid.arrival[ k ] : FAR_AWAY;
-		};
-		auto Reach = [ & ]( int x, int y ) {
-			if( x < 0 || y < 0 || x >= w || y >= h )
-				return;
-			int n = y * w + x;
-			if( settled[ n ] )
-				return;
-			bool inside = grid.inside[ n ] != 0;
-			float t;
-			if( inside && !grid.inside[ i ] )
-			{
-				// Landing on another part of the shape, only once: it then fills from there.
-				if( entered[ part[ n ] ] )
-					return;
-				entered[ part[ n ] ] = 1;
-				t                    = top.first + cost[ n ];
-			}
-			else
-			{
-				float a = std::min( Settled( x - 1, y, inside ), Settled( x + 1, y, inside ) );
-				float b = std::min( Settled( x, y - 1, inside ), Settled( x, y + 1, inside ) );
-				float c = cost[ n ];
-				t       = std::abs( a - b ) >= c ? std::min( a, b ) + c
-				                                 : 0.5f * ( a + b + std::sqrt( 2.0f * c * c - ( a - b ) * ( a - b ) ) );
-			}
-			if( t < grid.arrival[ n ] )
-			{
-				grid.arrival[ n ] = t;
-				front.push( { t, n } );
-			}
-		};
-		int x = i % w, y = i / w;
-		Reach( x - 1, y );
-		Reach( x + 1, y );
-		Reach( x, y - 1 );
-		Reach( x, y + 1 );
-	}
+		{
+			grid.exploring  = std::max( grid.exploring, grid.arrival[ i ] - grid.lag[ i ] );
+			grid.longestLag = std::max( grid.longestLag, grid.lag[ i ] );
+		}
 
 	if( !outline )
 		return;
@@ -453,4 +587,77 @@ void flood::Pour( Grid& grid, Point source, float organic, float scale )
 		const float* a = &along[ (size_t)y * w + x ];
 		grid.arrival[ i ] = ( a[ 0 ] + ( a[ 1 ] - a[ 0 ] ) * fx ) * ( 1.0f - fy ) + ( a[ w ] + ( a[ w + 1 ] - a[ w ] ) * fx ) * fy;
 	}
+}
+
+flood::Grid flood::Surround( const Grid& grid, const std::vector< float >& triangles, const std::vector< float >& edges, float bridge, float margin, Point low, Point high )
+{
+	// Cells added on each side.
+	auto Added = [ & ]( float room ) { return std::max( (int)std::ceil( std::min( margin, room ) / grid.cell ), 0 ); };
+	const int left = Added( grid.x0 - low.x ), down = Added( grid.y0 - low.y );
+	const int right = Added( high.x - grid.x0 - (float)grid.cols * grid.cell ), up = Added( high.y - grid.y0 - (float)grid.rows * grid.cell );
+	Grid wide;
+	wide.cell   = grid.cell;
+	wide.length = grid.length;
+	wide.radius = grid.radius;
+	wide.exploring  = grid.exploring;
+	wide.longestLag = grid.longestLag;
+	wide.x0   = grid.x0 - (float)left * grid.cell;
+	wide.y0   = grid.y0 - (float)down * grid.cell;
+	wide.cols = grid.cols + left + right;
+	wide.rows = grid.rows + down + up;
+
+	const Mask mask = PixelMask( grid, triangles );
+	NearestEdges( wide, OuterEdges( mask, edges, bridge ), wide.border, wide.foot );
+	const size_t size = wide.border.size();
+	wide.arrival.assign( size, FAR_AWAY );
+	wide.lag.assign( size, 0.0f );
+	wide.distance.assign( size, 0.0f );
+	// An inside cell with its centre out of the shape is this near to the edge, or in a closed gap.
+	const float fringe = 0.5f * bridge + 3.0f * grid.cell;
+	for( int y = 0; y < wide.rows; ++y )
+		for( int x = 0; x < wide.cols; ++x )
+		{
+			size_t i = (size_t)y * wide.cols + x;
+			int gx = x - left, gy = y - down;
+			bool known  = gx >= 0 && gy >= 0 && gx < grid.cols && gy < grid.rows;
+			bool inside = known && grid.inside[ (size_t)gy * grid.cols + gx ];
+			bool within = mask.At( wide.x0 + ( (float)x + 0.5f ) * wide.cell, wide.y0 + ( (float)y + 0.5f ) * wide.cell );
+			if( !within && !( inside && wide.border[ i ] > fringe ) )
+				wide.border[ i ] = -wide.border[ i ];
+			// With KeepOutline(), what is not inside may still be in the shape.
+			wide.distance[ i ] = !grid.distance.empty() && known ? grid.distance[ (size_t)gy * grid.cols + gx ] : wide.border[ i ];
+			if( inside || within )
+			{
+				if( known )
+				{
+					wide.arrival[ i ] = grid.arrival[ (size_t)gy * grid.cols + gx ];
+					wide.lag[ i ]     = grid.lag.empty() ? 0.0f : grid.lag[ (size_t)gy * grid.cols + gx ];
+				}
+				continue;
+			}
+			// Between the cells around the nearest point of the edge.
+			float fx = ( wide.foot[ i ].x - grid.x0 ) / grid.cell - 0.5f, fy = ( wide.foot[ i ].y - grid.y0 ) / grid.cell - 0.5f;
+			gx = (int)std::floor( fx );
+			gy = (int)std::floor( fy );
+			fx -= (float)gx;
+			fy -= (float)gy;
+			float arrival = 0.0f, lag = 0.0f, total = 0.0f;
+			for( int k = 0; k < 4; ++k )
+			{
+				int nx = gx + k % 2, ny = gy + k / 2;
+				if( nx < 0 || ny < 0 || nx >= grid.cols || ny >= grid.rows || !grid.inside[ (size_t)ny * grid.cols + nx ] )
+					continue;
+				size_t n     = (size_t)ny * grid.cols + nx;
+				float weight = ( k % 2 ? fx : 1.0f - fx ) * ( k / 2 ? fy : 1.0f - fy ) + 1e-4f;
+				arrival += weight * grid.arrival[ n ];
+				lag += grid.lag.empty() ? 0.0f : weight * grid.lag[ n ];
+				total += weight;
+			}
+			if( total > 0.0f )
+			{
+				wide.arrival[ i ] = arrival / total;
+				wide.lag[ i ]     = lag / total;
+			}
+		}
+	return wide;
 }

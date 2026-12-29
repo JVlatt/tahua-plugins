@@ -50,7 +50,7 @@ SliceChase::SliceChase()
 {
 	SetFragmentShader( unusedFragmentShader );
 
-	AddSlicesFileParam();
+	AddSliceParams();
 	AddParam( ParamRange::Create( "Threshold", 0.5f, { 0.0f, 1.0f } ) );
 	// How far around each slice the mask is read, in mask heights: thin shapes reach wider.
 	AddParam( ParamRange::Create( "Reach", 0.0f, { 0.0f, 0.5f } ) );
@@ -61,7 +61,6 @@ SliceChase::SliceChase()
 	AddParam( ParamRange::Create( "FadeOut", 0.0f, { 0.0f, 10.0f } ) );
 	SetParamDisplayName( (unsigned int)params.size() - 1, "Fade Out", false );
 	AddHueColorParam( "Color" );
-	AddSelectionParams();
 }
 
 FFResult SliceChase::Init()
@@ -80,13 +79,8 @@ void SliceChase::Update()
 
 	SliceGeometry geometry;
 	for( const PresetScreen& screen : preset.screens )
-	{
-		if( !IsSelected( screen ) )
-			continue;
 		for( const PresetSlice& slice : screen.slices )
-			if( IsSelected( screen, slice ) )
-				AppendSlice( slice, geometry );
-	}
+			AppendSlice( slice, geometry );
 	ReleaseSlices();
 	if( geometry.sliceCount > 0 )
 		UploadSlices( geometry );

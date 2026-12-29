@@ -14,17 +14,13 @@ Comme SliceChase et SliceEdges, l'effet lit le preset Advanced Output exporté e
 
 | Nom | Type | Plage | Défaut | Description |
 |---|---|---|---|---|
-| Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Sans fichier, la sortie est transparente |
+| Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Slice Preset ne liste que les presets faits pour ce fichier. Vide, il les liste tous, et chacun utilise son fichier |
+| Slice Preset | Liste | | All Slices | Sélection de slices faite dans Tahua Launcher, voir [SliceChase](../SliceChase/README.md#presets-de-slices). All Slices : toutes les slices du fichier ci-dessus |
 | Shape … Sides | | | | Les paramètres de [Tahua Waves](../Waves/README.md#paramètres), dans le même ordre et avec le même sens, appliqués dans le repère de chaque slice. Shape a une forme de plus, Contour |
 | Offset | Liste | Random / Order / Neighbour | Random | Comment le départ du cycle est décalé d'une slice à l'autre, voir ci-dessous |
 | Delay | Range | 0 – 1 | 0 | Écart entre la première et la dernière slice, en part du cycle. À 0, toutes les slices sont synchrones |
 | Origin X / Origin Y | Standard (slider) | 0 – 1 | 0.5 | Neighbour : point de départ de la vague, en coordonnées de la composition. La slice qui le contient (ou la plus proche) part la première |
 | Color | Couleur | | blanc | Couleur des formes |
-| Screens | Cases à cocher | | toutes cochées | Une case par écran du preset chargé (32 au maximum) |
-| Slices › Screen | Liste | | premier écran | Écran dont les cases ci-dessous montrent les familles |
-| Slices | Cases à cocher | | toutes cochées | Une case par famille de slices de l'écran choisi dans Screen (64 au maximum) |
-
-Les écrans et familles fonctionnent comme dans [SliceChase](../SliceChase/README.md#écrans-et-familles).
 
 ### Repère de chaque slice
 
@@ -50,11 +46,15 @@ Le décalage de chaque slice est recalculé quand le preset, la sélection, Offs
 
 ## Compatibilité
 
-- Resolume Arena / Avenue 7.4.0 ou plus récent (FFGL 2.x) : les cases à cocher renommées à la volée en ont besoin
+- Resolume Arena / Avenue 7.4.0 ou plus récent (FFGL 2.x) : la liste de presets, remplie à la volée, en a besoin
 - Windows 10/11 x64
 - macOS 10.15 ou plus récent, Intel et Apple Silicon (binaire universel)
 
 ## Notes de version
+
+### 1.2 — 2026-12-27
+- Slice Preset : les slices se choisissent avec un preset fait dans Tahua Launcher, avec des groupes qui comptent comme une seule slice.
+- Les cases à cocher Screens et Slices disparaissent. Une composition qui s'en servait affiche toutes les slices jusqu'à ce qu'un preset soit choisi.
 
 ### 1.1 — 2026-12-08
 - Sélection plus fiable : quand Resolume renvoie d'un coup des valeurs qu'il gardait (en revenant sur le layer), les écrans et familles cochés ne changent plus tout seuls.

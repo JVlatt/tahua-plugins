@@ -14,7 +14,8 @@ Comme SliceChase, l'effet lit le preset Advanced Output exporté en XML (`Docume
 
 | Nom | Type | Plage | Défaut | Description |
 |---|---|---|---|---|
-| Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Sans fichier, la sortie est transparente |
+| Slices | Fichier (`.xml`) | | vide | Preset Advanced Output à lire. Slice Preset ne liste que les presets faits pour ce fichier. Vide, il les liste tous, et chacun utilise son fichier |
+| Slice Preset | Liste | | All Slices | Sélection de slices faite dans Tahua Launcher, voir [SliceChase](../SliceChase/README.md#presets-de-slices). All Slices : toutes les slices du fichier ci-dessus |
 | Width | Range | 0 – 50 px | 2 | Épaisseur du contour, en pixels du layer |
 | Overscan | Range | -50 – 50 px | 0 | Décale le contour vers l'extérieur de la slice (positif) ou vers l'intérieur (négatif) |
 | Softness | Range | 0 – 50 px | 0 | Largeur du dégradé sur les bords du contour |
@@ -31,10 +32,6 @@ Comme SliceChase, l'effet lit le preset Advanced Output exporté en XML (`Docume
 | Roughness | Range | 0 – 1 | 0.5 | Force de la texture : bords effilochés et manques de peinture (Brush), amplitude des zigzags (Electric) |
 | Grain | Range | 4 – 400 px | 40 | Taille d'un motif de la texture le long du contour, en pixels du layer |
 | Speed | Range | 0 – 1 | 0.5 | Vitesse à laquelle la texture change, jusqu'à 30 fois par seconde. À 0, elle reste figée |
-| Screens | Cases à cocher | | toutes cochées | Une case par écran du preset chargé (32 au maximum) |
-| Slices › Screen | Liste | | premier écran | Écran dont les cases ci-dessous montrent les familles |
-| Slices › Search | Texte | | vide | Recherche : seules les familles dont le nom contient ce texte (sans tenir compte des majuscules) ont une case. Vide, toutes s'affichent. Une famille masquée par la recherche garde son état coché ou décoché |
-| Slices | Cases à cocher | | toutes cochées | Une case par famille de slices de l'écran choisi dans Screen (64 au maximum) |
 
 Avec Pulse Width et Pulse Fade à 0, le contour est fixe.
 
@@ -52,8 +49,6 @@ La texture fait le tour de chaque contour sans raccord. Le pulse, Trace et Softn
 
 Le tour part du premier point du contour et avance à vitesse constante, en pixels. Une slice trouée par un mask fait tourner chacun de ses contours (bord extérieur et trous) en même temps. Le pulse s'applique par-dessus.
 
-Les écrans et familles fonctionnent comme dans [SliceChase](../SliceChase/README.md#écrans-et-familles).
-
 ## Fonctionnement
 
 - Pour chaque pixel proche d'une slice, le shader calcule la distance exacte au contour de la slice, trous des masks compris. Le contour est la bande de largeur Width centrée à Overscan pixels du bord. Les coins sont arrondis côté extérieur.
@@ -64,11 +59,15 @@ Le coût dépend du nombre de points des contours : une slice découpée par un 
 
 ## Compatibilité
 
-- Resolume Arena / Avenue 7.4.0 ou plus récent (FFGL 2.x) : les cases à cocher renommées à la volée en ont besoin
+- Resolume Arena / Avenue 7.4.0 ou plus récent (FFGL 2.x) : la liste de presets, remplie à la volée, en a besoin
 - Windows 10/11 x64
 - macOS 10.15 ou plus récent, Intel et Apple Silicon (binaire universel)
 
 ## Notes de version
+
+### 1.4 — 2026-12-27
+- Slice Preset : les slices se choisissent avec un preset fait dans Tahua Launcher, avec des groupes qui comptent comme une seule slice.
+- Les cases à cocher Screens et Slices disparaissent. Une composition qui s'en servait affiche toutes les slices jusqu'à ce qu'un preset soit choisi.
 
 ### 1.3 — 2026-12-13
 - Texture du tracé : Brush (coup de pinceau) ou Electric (arc électrique), avec Roughness, Grain et Speed.

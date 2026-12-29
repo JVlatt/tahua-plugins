@@ -323,7 +323,7 @@ SliceWaves::SliceWaves()
 {
 	SetFragmentShader( unusedFragmentShader );
 
-	AddSlicesFileParam();
+	AddSliceParams();
 	// The parameters of Tahua Waves, in its order, with Contour as an extra shape.
 	AddParam( ParamOption::Create( "Shape", { { "Rings", 0.0f }, { "Ring", 1.0f }, { "Noise", 2.0f }, { "Pulse", 3.0f }, { "Lateral", 4.0f }, { "Flat", 5.0f }, { "Line", 6.0f }, { "Radar", 7.0f }, { "Lines", 8.0f }, { "Contour", 9.0f } } ) );
 	AddParam( sync = ParamBool::Create( "Sync", false ) );
@@ -350,7 +350,6 @@ SliceWaves::SliceWaves()
 	AddParam( Param::Create( "OriginY", 0.5f ) );
 	SetParamDisplayName( (unsigned int)params.size() - 1, "Origin Y", false );
 	AddHueColorParam( "Color" );
-	AddSelectionParams();
 }
 
 FFResult SliceWaves::Init()
@@ -384,12 +383,8 @@ void SliceWaves::BuildSlices()
 	std::vector< const PresetSlice* > sources;
 	for( const PresetScreen& screen : preset.screens )
 	{
-		if( !IsSelected( screen ) )
-			continue;
 		for( const PresetSlice& slice : screen.slices )
 		{
-			if( !IsSelected( screen, slice ) )
-				continue;
 			Shape shape;
 			shape.low  = { 1e30f, 1e30f };
 			shape.high = { -1e30f, -1e30f };
