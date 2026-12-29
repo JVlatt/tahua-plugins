@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <atomic>
 #include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -478,12 +480,10 @@ static void Print( const char* name, const Result& r )
 
 static void WriteEvents( const fs::path& path, const Reference& ref )
 {
-	if( FILE* f = _wfopen( path.c_str(), L"w" ) )
-	{
-		for( const Event& e : ref.events )
-			std::fprintf( f, "%.3f;%s\n", e.time, KindName( e.kind ) );
-		std::fclose( f );
-	}
+	std::ofstream file( path );
+	file << std::fixed << std::setprecision( 3 );
+	for( const Event& e : ref.events )
+		file << e.time << ';' << KindName( e.kind ) << '\n';
 }
 
 // The bench's score: kicks, tempo, breaks and breakdowns weigh the same.
